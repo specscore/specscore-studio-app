@@ -1,4 +1,4 @@
-import { Component, ViewEncapsulation, inject, signal, effect } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, ViewEncapsulation, inject, signal, effect } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { AuthService } from '@/app/core/services/auth.service';
 import { GitHubService, GitHubApiError } from '@/app/core/services/github.service';
@@ -20,6 +20,7 @@ function isFilePath(path: string): boolean {
   selector: 'app-project-page',
   standalone: true,
   imports: [ButtonModule],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   encapsulation: ViewEncapsulation.None,
   // data-op exposes the Studio operation mode in a way that's observable from
   // Playwright/CSS without coupling to internal state — see
@@ -30,6 +31,16 @@ function isFilePath(path: string): boolean {
     '[attr.data-page]': 'page()',
   },
   template: `
+    @if (reviewRepository() && state() !== 'not_authenticated') {
+      <details class="card review-comparison" [open]="page() === 'comparison'">
+        <summary>Review code alongside this specification</summary>
+        <specscore-review-links current="studio" [attr.repository]="reviewRepository()"
+          [attr.base-ref]="reviewBase()" [attr.head-ref]="reviewHead()"
+          [attr.artifact-path]="displayPath()"></specscore-review-links>
+        <codegrapher-comparison [attr.repository]="reviewRepository()"
+          [attr.base-ref]="reviewBase()" [attr.head-ref]="reviewHead()"></codegrapher-comparison>
+      </details>
+    }
     @switch (state()) {
       @case ('not_authenticated') {
         <div class="card">
@@ -91,6 +102,9 @@ function isFilePath(path: string): boolean {
   styles: [`
     @import 'github-markdown-css/github-markdown-light.css';
 
+    .review-comparison {margin-bottom:1rem}
+    .review-comparison summary {font-weight:600;cursor:pointer}
+    .review-comparison[open] summary {margin-bottom:1rem}
     app-project-page {
       display: block;
     }
@@ -119,6 +133,9 @@ export class ProjectPage {
   page = signal<string>('');
   /** The artifact path being rendered, for display in the card header. */
   displayPath = signal<string>('');
+  reviewRepository = signal('');
+  reviewBase = signal('HEAD');
+  reviewHead = signal('WORKTREE');
 
   private owner = '';
   private repo = '';
@@ -153,6 +170,7 @@ export class ProjectPage {
     // (plan studio-url-scheme). The canonical URL contract is the only
     // supported input — no legacy `?id=` fallback exists.
     if (!coords) {
+      this.reviewRepository.set('');
       this.state.set('error');
       this.errorMessage.set('This page must be opened from a canonical project URL.');
       return;
@@ -169,6 +187,10 @@ export class ProjectPage {
       // De-dupe key includes path + ref so a ?ref change does refetch but a
       // ?op or #page change doesn't (same underlying README at same revision).
       const loadKey = `path:${coords.git_host}/${coords.org}/${coords.repo}/${coords.path}@${coords.ref ?? ''}`;
+      const review = new URLSearchParams(window.location.hash.slice(1));
+      this.reviewRepository.set(coords.git_host === 'github.com' ? [coords.git_host, coords.org, coords.repo].join('/') : '');
+      this.reviewBase.set(review.get('base') || 'HEAD');
+      this.reviewHead.set(review.get('head') || coords.ref || 'WORKTREE');
       if (loadKey === this.lastLoadKey) return;
       this.lastLoadKey = loadKey;
       this.owner = coords.org;
@@ -184,6 +206,7 @@ export class ProjectPage {
     // Handle shape: route shape reserved per REQ:handle-canonical-route but
     // resolution to a concrete forge repository is deferred to a future
     // Feature. No error chrome for the parsed shape itself.
+    this.reviewRepository.set('');
     const handleKey = `handle:${coords.handle}/${coords.path}`;
     if (handleKey === this.lastLoadKey) return;
     this.lastLoadKey = handleKey;
@@ -250,8 +273,8 @@ export class ProjectPage {
     const observable = this.path === ''
       ? this.githubService.fetchReadmeHtml(this.owner, this.repo, skipCache, this.ref)
       : isFilePath(this.path)
-        ? this.githubService.fetchFileHtml(this.owner, this.repo, this.path, skipCache)
-        : this.githubService.fetchFileHtml(this.owner, this.repo, `${this.path}/README.md`, skipCache);
+        ? this.githubService.fetchFileHtml(this.owner, this.repo, this.path, skipCache, this.ref)
+        : this.githubService.fetchFileHtml(this.owner, this.repo, `${this.path}/README.md`, skipCache, this.ref);
 
     observable.subscribe({
       next: (html) => {

@@ -75,7 +75,7 @@ export class GitHubService {
     }
 
     const cacheKey = ref ? `${owner}/${repo}@${ref}` : `${owner}/${repo}`;
-    const html = this.rewriteRelativeImageUrls(await response.text(), owner, repo);
+    const html = this.rewriteRelativeImageUrls(await response.text(), owner, repo, ref);
     this.cache.set(cacheKey, { html, timestamp: Date.now() });
     return html;
   }
@@ -89,20 +89,22 @@ export class GitHubService {
     return from(this.fetchDirectoryContentsAsync(owner, repo, path));
   }
 
-  fetchFileHtml(owner: string, repo: string, path: string, skipCache = false): Observable<string> {
-    const key = `file:${owner}/${repo}/${path}`;
+  fetchFileHtml(owner: string, repo: string, path: string, skipCache = false, ref?: string): Observable<string> {
+    const key = JSON.stringify(['file', owner, repo, path, ref]);
     if (!skipCache) {
       const entry = this.cache.get(key);
       if (entry && Date.now() - entry.timestamp < CACHE_TTL) {
         return of(entry.html);
       }
     }
-    return from(this.fetchFileHtmlAsync(owner, repo, path));
+    return from(this.fetchFileHtmlAsync(owner, repo, path, key, ref));
   }
 
-  private async fetchFileHtmlAsync(owner: string, repo: string, path: string): Promise<string> {
+  private async fetchFileHtmlAsync(owner: string, repo: string, path: string, cacheKey: string, ref?: string): Promise<string> {
+    const file = path.split('/').map(encodeURIComponent).join('/');
+    const revision = ref ? `?ref=${encodeURIComponent(ref)}` : '';
     const response = await fetch(
-      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}`,
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${file}${revision}`,
       { headers: this.buildHeaders('application/vnd.github.html+json') },
     );
 
@@ -116,8 +118,8 @@ export class GitHubService {
       throw new GitHubApiError('unknown', `GitHub API error: ${response.status}`);
     }
 
-    const html = this.rewriteRelativeImageUrls(await response.text(), owner, repo);
-    this.cache.set(`file:${owner}/${repo}/${path}`, { html, timestamp: Date.now() });
+    const html = this.rewriteRelativeImageUrls(await response.text(), owner, repo, ref, file);
+    this.cache.set(cacheKey, { html, timestamp: Date.now() });
     return html;
   }
 
@@ -167,8 +169,8 @@ export class GitHubService {
     return entries;
   }
 
-  private rewriteRelativeImageUrls(html: string, owner: string, repo: string): string {
-    const baseUrl = `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/`;
+  private rewriteRelativeImageUrls(html: string, owner: string, repo: string, ref = 'HEAD', file = ''): string {
+    const baseUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(ref)}/${file}`;
     return html.replace(
       /(<img\s[^>]*?\bsrc=")(?!https?:\/\/)([^"]+)(")/gi,
       (_, before, src, after) => before + new URL(src, baseUrl).href + after,

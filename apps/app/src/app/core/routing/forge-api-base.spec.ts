@@ -88,4 +88,16 @@ describe('GitHubService outbound URL (REQ:no-host-templating-in-fetch audit)', (
     expect(calledUrl.startsWith('https://api.github.com/')).toBe(true);
     expect(calledUrl).toContain('ref=feature%2Fx');
   });
+  it('loads the selected specification from the head ref and keeps revision caches separate', async () => {
+    fetchSpy.mockImplementation(async () => new Response('<img src="diagram.png">'));
+    const path = 'spec/price #1/README.md';
+    const feature = await firstValueFrom(service.fetchFileHtml('o', 'r', path, false, 'feature/x'));
+    await firstValueFrom(service.fetchFileHtml('o', 'r', path, false, 'main'));
+    await firstValueFrom(service.fetchFileHtml('o', 'r', path, false, 'feature/x'));
+    expect(fetchSpy.mock.calls.map((call: unknown[]) => String(call[0]))).toEqual([
+      'https://api.github.com/repos/o/r/contents/spec/price%20%231/README.md?ref=feature%2Fx',
+      'https://api.github.com/repos/o/r/contents/spec/price%20%231/README.md?ref=main',
+    ]);
+    expect(feature).toContain('/feature%2Fx/spec/price%20%231/diagram.png');
+  });
 });
