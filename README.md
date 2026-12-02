@@ -74,3 +74,11 @@ firebase.json          Firestore rules + indexes (auth/data backend)
 ## SpecScore brand architecture
 
 This repo is part of the **SpecScore.Studio** sub-brand (the public web home), not **SpecStudio** (the developer tooling layer). See [`marketing/branding/brand-architecture.md`](https://github.com/specscore/marketing/blob/main/branding/brand-architecture.md) for the full naming model.
+
+### Review code and specifications together
+
+A signed-in GitHub project page includes **Review code alongside this specification**. Choose a schema-version-1 JSON report generated with `codegrapher compare` to see changed files, symbols and relationships beside the project content. The report stays in the browser tab. **Compare revisions in CodeGrapher** opens the same repository and ref selection; the visitor can import the report in that tab or use a connected daemon from CodeGrapher’s live browser.
+
+For example, `/app/github.com/acme/orders/spec/pricing?ref=feature%2Fpricing#page=comparison&base=main&head=feature%2Fpricing` opens the review section with the pricing specification at the head revision. For a local worktree, use `head=WORKTREE` in the fragment and omit the GitHub `ref`. Studio displays the forge’s copy of the specification and the chosen local code report.
+
+`apps/app/public/components/studio-review-links.mjs` registers `<specscore-review-links>` for local bundling by Cockpit. Pass `repository="github.com/org/repo"`, optional `artifact-path`, and `base-ref` and `head-ref`. `current="studio"` or `current="graph"` hides the link to the current tool. The sibling `repository-comparison.mjs` is a byte-for-byte copy of `apps/codegrapher/public/components/repository-comparison.mjs` in `code-grapher/codegrapher-dev`. Update this copy from that source when adopting new comparison formats.
