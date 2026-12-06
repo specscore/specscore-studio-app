@@ -5,7 +5,7 @@ status: Approved
 
 # Feature: Project Page
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/project-page?op=explore) | [Edit](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/project-page?op=edit) | [Ask question](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/project-page?op=ask) | [Request change](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/project-page?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/project-page?op=explore) | [Edit](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/project-page?op=edit) | [Ask question](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/project-page?op=ask) | [Request change](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/project-page?op=request-change) |
 
 **Status:** Approved
 **Date:** 2026-05-22
@@ -15,7 +15,7 @@ status: Approved
 
 ## Summary
 
-The project page is the main view for a SpecScore project in the Hub. It displays the root README.md from the project's main GitHub repository and provides sidebar navigation to project-specific sections such as specifications (Features, Plans) and Runners.
+The project page is the main view for a SpecsCore project in the Hub. It displays the root README.md from the project's main GitHub repository and provides sidebar navigation to project-specific sections such as specifications (Features, Plans) and Runners.
 
 ## Problem
 

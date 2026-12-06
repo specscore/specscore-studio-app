@@ -1,6 +1,6 @@
 # specscore-studio-app
 
-Angular app served at [`specscore.studio/app/`](https://specscore.studio/app/) — the in-browser workspace for browsing **SpecScore** specifications hosted in GitHub repositories.
+Angular app served at [`specscore.studio/app/`](https://specscore.studio/app/) — the in-browser workspace for browsing **SpecsCore** specifications hosted in GitHub repositories.
 
 Sibling to [`specscore-studio`](https://github.com/specscore/specscore-studio) (the Astro marketing site that handles everything else on `specscore.studio`).
 
@@ -9,7 +9,7 @@ Sibling to [`specscore-studio`](https://github.com/specscore/specscore-studio) (
 
 We build with our own tooling:
 
-- **[SpecScore](https://specscore.md)** — specify requirements as `SpecScore.md` artifacts
+- **[SpecsCore](https://specscore.md)** — specify requirements as `SpecsCore.md` artifacts
 - **[SpecStudio](https://specscore.studio)** — author & manage specs across their lifecycle
 - **[inGitDB](https://ingitdb.com)** — store structured data in Git where applicable
 - **[DALgo](https://dalgo.io)** — data access layer for Go
@@ -20,7 +20,7 @@ We build with our own tooling:
 ## What it does
 
 - Sign in with GitHub / Google / Microsoft / Apple (Firebase Auth)
-- Open any GitHub repo containing SpecScore specs and browse its `spec/features/`, `spec/plans/`, `spec/architecture/`, `spec/tests/` directories
+- Open any GitHub repo containing SpecsCore specs and browse its `spec/features/`, `spec/plans/`, `spec/architecture/`, `spec/tests/` directories
 - Render specification Markdown using GitHub's HTML-rendering API
 - Per-user saved projects (Firestore-backed, planned)
 
@@ -71,6 +71,6 @@ firebase.json          Firestore rules + indexes (auth/data backend)
 .github/workflows/     CI: build + unit test on every push/PR
 ```
 
-## SpecScore brand architecture
+## SpecsCore brand architecture
 
-This repo is part of the **SpecScore.Studio** sub-brand (the public web home), not **SpecStudio** (the developer tooling layer). See [`marketing/branding/brand-architecture.md`](https://github.com/specscore/marketing/blob/main/branding/brand-architecture.md) for the full naming model.
+This repo is part of the **SpecsCore.Studio** sub-brand (the public web home), not **SpecStudio** (the developer tooling layer). See [`marketing/branding/brand-architecture.md`](https://github.com/specscore/marketing/blob/main/branding/brand-architecture.md) for the full naming model.

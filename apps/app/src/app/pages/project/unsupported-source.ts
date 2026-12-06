@@ -26,7 +26,7 @@ import { Component } from '@angular/core';
         <i class="pi pi-ban text-4xl text-orange-500"></i>
         <p class="text-xl font-semibold m-0">Unsupported source</p>
         <p class="text-muted-color m-0">
-          This URL points to a location SpecScore Studio cannot resolve.
+          This URL points to a location SpecsCore Studio cannot resolve.
           Studio only renders content from a maintained list of supported
           source-code hosts.
         </p>

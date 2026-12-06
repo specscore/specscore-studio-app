@@ -2,7 +2,7 @@
 
 ## Statement
 
-The Hub client (Angular frontend) must never write to Firestore directly. All mutation operations (create, update, delete) must go through the SpecScore API.
+The Hub client (Angular frontend) must never write to Firestore directly. All mutation operations (create, update, delete) must go through the SpecsCore API.
 
 ## Rationale
 
@@ -24,6 +24,6 @@ The Hub client (Angular frontend) must never write to Firestore directly. All mu
 
 When implementing a feature that needs to create, update, or delete data:
 
-1. Add or use an endpoint in the SpecScore API (`specscore-cloud`).
+1. Add or use an endpoint in the SpecsCore API (`specscore-cloud`).
 2. Call that endpoint from the Hub client via `ApiService` (or `HttpClient` pointed at `environment.apiBaseUrl`).
 3. If the client needs to reflect the change in real time, subscribe to the corresponding Firestore document/collection for read-only updates.

@@ -124,7 +124,7 @@ The two phases share a wire contract — the `SyncUserRequest` shape — so swap
 | Should-be-true | The synchestra wire contract (`{display_name, email, photo_url, providers[], last_sign_out_at?}`) is the right shape long-term — i.e., no team/access fields needed on first sync | Check if any planned sneat feature needs additional fields on the first sync call; if yes, evolve the DTO now rather than after Phase 1 ships |
 | Might-be-true | Client-side direct Firestore write (Phase 0) doesn't cause data we'll regret later | If Phase 1 lands within ~2 weeks of Phase 0, the cleanup is cheap. If longer, reconsider Phase 0 |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:**
   - `users-sync-api` (in sneat-go-backend or this repo, TBD) — the HTTP contract + handler
@@ -138,7 +138,7 @@ The two phases share a wire contract — the `SyncUserRequest` shape — so swap
 
 ## Open Questions
 
-1. **Where does the Phase 1 implementation live?** `sneat-go-backend` is the natural home, but it has no `spec/` directory and isn't SpecScore-managed. Do we (a) bootstrap SpecScore in `sneat-go-backend` and file the Feature there, (b) file the Feature here in `specscore-studio-app` and accept the cross-repo seam, or (c) introduce a `specscore-cloud` repo as a sibling?
+1. **Where does the Phase 1 implementation live?** `sneat-go-backend` is the natural home, but it has no `spec/` directory and isn't SpecsCore-managed. Do we (a) bootstrap SpecsCore in `sneat-go-backend` and file the Feature there, (b) file the Feature here in `specscore-studio-app` and accept the cross-repo seam, or (c) introduce a `specscore-cloud` repo as a sibling?
 2. **Does sneat's auth layer already verify Firebase ID tokens?** If not, that's a prerequisite Feature, not part of this Idea.
 3. **What's the production `apiBaseUrl`?** Cloudflare Worker fronting sneat-go-backend? Direct Cloud Run URL? GCP API Gateway? Affects CORS config in the handler.
 4. **Should the endpoint live at `/v1/users/sync` or follow sneat-go-backend's existing URL conventions?** `userus/api4userus/routes.go` already defines its own URL space — check whether `/users/sync` collides or aligns.

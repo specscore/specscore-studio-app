@@ -5,18 +5,18 @@ status: Conceptual
 
 # Feature: Authentication
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/authentication?op=explore) | [Edit](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/authentication?op=edit) | [Ask question](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/authentication?op=ask) | [Request change](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/authentication?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/authentication?op=explore) | [Edit](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/authentication?op=edit) | [Ask question](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/authentication?op=ask) | [Request change](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/authentication?op=request-change) |
 
 **Status:** Conceptual
 **Source Ideas:** —
 
 ## Summary
 
-Authentication in SpecScore App uses Firebase Authentication with GitHub as the OAuth provider. Users sign in with minimal permissions (`read:user`), and additional GitHub scopes are requested incrementally when specific actions require them. Firebase manages sessions and token refresh.
+Authentication in SpecsCore App uses Firebase Authentication with GitHub as the OAuth provider. Users sign in with minimal permissions (`read:user`), and additional GitHub scopes are requested incrementally when specific actions require them. Firebase manages sessions and token refresh.
 
 ## Problem
 
-SpecScore App needs to identify users, associate them with their GitHub repos, and make authenticated GitHub API calls on their behalf. Requesting broad permissions upfront creates sign-in friction and erodes trust. The system needs a way to start with minimal access and escalate only when the user takes an action that requires it.
+SpecsCore App needs to identify users, associate them with their GitHub repos, and make authenticated GitHub API calls on their behalf. Requesting broad permissions upfront creates sign-in friction and erodes trust. The system needs a way to start with minimal access and escalate only when the user takes an action that requires it.
 
 ## Behavior
 

@@ -5,7 +5,7 @@ status: Approved
 
 # Feature: Studio URL Scheme
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/studio-url-scheme?op=explore) | [Edit](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/studio-url-scheme?op=edit) | [Ask question](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/studio-url-scheme?op=ask) | [Request change](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/studio-url-scheme?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/studio-url-scheme?op=explore) | [Edit](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/studio-url-scheme?op=edit) | [Ask question](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/studio-url-scheme?op=ask) | [Request change](https://specscore.studio/app/github.com/specscore/specscore-studio-app/spec/features/studio-url-scheme?op=request-change) |
 
 **Status:** Approved
 **Date:** 2026-05-22
@@ -15,11 +15,11 @@ status: Approved
 
 ## Summary
 
-The Studio URL Scheme defines the canonical deep-link URLs that point from SpecScore artifacts (in any consumer repo) into SpecScore Studio. It owns the route shapes, query-parameter contract, legacy redirects, and the security gates around untrusted URL inputs. Downstream features (project page, future spec viewers) consume these routes but do not redefine them.
+The Studio URL Scheme defines the canonical deep-link URLs that point from SpecsCore artifacts (in any consumer repo) into SpecsCore Studio. It owns the route shapes, query-parameter contract, legacy redirects, and the security gates around untrusted URL inputs. Downstream features (project page, future spec viewers) consume these routes but do not redefine them.
 
 ## Problem
 
-SpecScore artifacts are committed to consumer repositories and reference Studio via long-lived URLs. Today there is contractual drift: the `specscore` repo's documentation and CLI emit a path-style URL while the Studio web app implements a different query-parameter URL with reverse-order, `@`-separated identifiers. Neither side honors the `~handle` shape, the ref-as-query-parameter contract, or the forge-host allow-list that the cross-project [Studio URL Scheme decision (D-0001)](https://specscore.studio/app/github.com/specscore/specscore/spec/decisions/0001-studio-url-scheme.md) ratified.
+SpecsCore artifacts are committed to consumer repositories and reference Studio via long-lived URLs. Today there is contractual drift: the `specscore` repo's documentation and CLI emit a path-style URL while the Studio web app implements a different query-parameter URL with reverse-order, `@`-separated identifiers. Neither side honors the `~handle` shape, the ref-as-query-parameter contract, or the forge-host allow-list that the cross-project [Studio URL Scheme decision (D-0001)](https://specscore.studio/app/github.com/specscore/specscore/spec/decisions/0001-studio-url-scheme.md) ratified.
 
 Without a single feature owning the URL contract on the Studio side:
 
@@ -234,7 +234,7 @@ Scenario: `?op` selects a Studio operation
 ### AC: artifact-url-emits-without-ref (verifies REQ:artifact-urls-omit-ref-by-default)
 
 Scenario: URLs in committed spec files do not pin a ref
-**Given** an inspection of any URL written by the `specscore` CLI into a SpecScore artifact body
+**Given** an inspection of any URL written by the `specscore` CLI into a SpecsCore artifact body
 **When** the URL is parsed
 **Then** the URL contains no `?ref=` query parameter
 
