@@ -22,11 +22,11 @@ Authentication uses Firebase Authentication with GitHub as the OAuth provider. U
 
 ### home-page
 
-The home page is the default view for unauthenticated visitors to SpecScore App. It presents a responsive card grid with six cards: GitHub sign-in, project exploration, cloud VM trial, GitHub App installation, local quickstart, and community activity stats. The page serves both discovery and onboarding without requiring authentication.
+The home page is the default view for unauthenticated visitors to SpecsCore App. It presents a responsive card grid with six cards: GitHub sign-in, project exploration, cloud VM trial, GitHub App installation, local quickstart, and community activity stats. The page serves both discovery and onboarding without requiring authentication.
 
 ### project-page
 
-The project page is the main view for a SpecScore project in the Hub. It fetches and renders the root README.md from the project's main GitHub repository via the GitHub API, using the authenticated user's OAuth token. The page reuses the existing sidebar layout with project-specific menu items: Specifications (Features, Plans) and Runners. Sub-sections link to placeholder "Coming soon" pages until those features are implemented. Routing is owned by [studio-url-scheme](studio-url-scheme/README.md).
+The project page is the main view for a SpecsCore project in the Hub. It fetches and renders the root README.md from the project's main GitHub repository via the GitHub API, using the authenticated user's OAuth token. The page reuses the existing sidebar layout with project-specific menu items: Specifications (Features, Plans) and Runners. Sub-sections link to placeholder "Coming soon" pages until those features are implemented. Routing is owned by [studio-url-scheme](studio-url-scheme/README.md).
 
 ### studio-url-scheme
 
@@ -38,7 +38,7 @@ The home page shows a sign-in card when unauthenticated and a user auth card whe
 
 ### cloud-runners
 
-Cloud Runners let users provision and manage compute infrastructure for running SpecScore servers directly from the app UI. Users connect a cloud provider account (starting with GCP) and SpecScore handles container/VM lifecycle. The feature unifies four runner tiers — manual VPS, user-provisioned cloud, public demo, and fully managed — under a single Runner model with a unified "My Runners" page, OAuth-based cloud provider connection, and automatic runner resolution during session creation.
+Cloud Runners let users provision and manage compute infrastructure for running SpecsCore servers directly from the app UI. Users connect a cloud provider account (starting with GCP) and SpecsCore handles container/VM lifecycle. The feature unifies four runner tiers — manual VPS, user-provisioned cloud, public demo, and fully managed — under a single Runner model with a unified "My Runners" page, OAuth-based cloud provider connection, and automatic runner resolution during session creation.
 
 ## Feature Dependency Graph
 

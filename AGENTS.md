@@ -26,11 +26,11 @@
 
 ## Client Firestore Read-Only
 
-The Hub client (Angular frontend) must never write to Firestore directly. All mutation operations (create, update, delete) must go through the SpecScore API.
+The Hub client (Angular frontend) must never write to Firestore directly. All mutation operations (create, update, delete) must go through the SpecsCore API.
 
 - **Reads are allowed**: real-time listeners, one-time fetches from Firestore are fine.
 - **Firebase Auth is allowed**: sign-in, sign-out, token refresh use Firebase Auth, not Firestore writes.
-- **All writes go through the API**: use `ApiService` (or `HttpClient` with `environment.apiBaseUrl`) to call SpecScore API endpoints.
+- **All writes go through the API**: use `ApiService` (or `HttpClient` with `environment.apiBaseUrl`) to call SpecsCore API endpoints.
 - **Never use** `setDoc`, `updateDoc`, `deleteDoc`, `addDoc`, `writeBatch`, or `runTransaction` in client code.
 
 See [spec/rules/client-firestore-read-only.md](spec/rules/client-firestore-read-only.md) for full rationale.

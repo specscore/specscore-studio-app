@@ -1,6 +1,6 @@
 # Rules
 
-Architectural rules and constraints that apply across the entire SpecScore App codebase.
+Architectural rules and constraints that apply across the entire SpecsCore App codebase.
 
 ## Index
 

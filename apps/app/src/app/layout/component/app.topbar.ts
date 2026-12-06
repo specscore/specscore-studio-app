@@ -68,7 +68,7 @@ import { CachedUserService } from '@/app/core/services/cached-user.service';
             />
           </g>
         </svg>
-        <span style="white-space: nowrap">SpecScore.Studio</span>
+        <span style="white-space: nowrap">SpecsCore.Studio</span>
       </a>
     </div>
 
