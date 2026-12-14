@@ -62,6 +62,7 @@
     "@angular/platform-browser": "~21.2.18",
     "@angular/router": "~21.2.18",
     "@primeuix/themes": "2.0.3",
+    "@sneat/auth-ui": "0.27.60",
     "@tailwindcss/postcss": "^4.3.2",
     "chart.js": "^4.5.1",
     "firebase": "^12.16.0",

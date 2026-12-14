@@ -1,11 +1,9 @@
 import { Component, computed, inject, ViewChild } from '@angular/core';
-import { MenuItem } from 'primeng/api';
 import { Router, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { StyleClassModule } from 'primeng/styleclass';
 import { ButtonModule } from 'primeng/button';
 import { AvatarModule } from 'primeng/avatar';
-import { MenuModule } from 'primeng/menu';
 import { Popover, PopoverModule } from 'primeng/popover';
 import { DividerModule } from 'primeng/divider';
 import { AppConfigurator } from './app.configurator';
@@ -22,7 +20,6 @@ import { CachedUserService } from '@/app/core/services/cached-user.service';
     StyleClassModule,
     ButtonModule,
     AvatarModule,
-    MenuModule,
     PopoverModule,
     DividerModule,
     AppConfigurator,
@@ -174,13 +171,16 @@ import { CachedUserService } from '@/app/core/services/cached-user.service';
               </div>
             </p-popover>
           } @else {
-            <p-button
-              label="Sign In"
-              icon="pi pi-sign-in"
+            <a
+              pButton
               [text]="true"
-              (onClick)="signInMenu.toggle($event)"
-            />
-            <p-menu #signInMenu [model]="signInItems" [popup]="true" />
+              routerLink="/auth/login"
+              [queryParams]="{ returnUrl: router.url }"
+              [state]="{ fromTopbar: true }"
+            >
+              <i class="pi pi-sign-in" aria-hidden="true"></i>
+              <span pButtonLabel>Sign In</span>
+            </a>
           }
         </div>
       </div>
@@ -190,7 +190,7 @@ import { CachedUserService } from '@/app/core/services/cached-user.service';
 export class AppTopbar {
   layoutService = inject(LayoutService);
   authService = inject(AuthService);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   private readonly cachedUserService = inject(CachedUserService);
 
   readonly displayUser = computed(() => {
@@ -213,29 +213,11 @@ export class AppTopbar {
 
   readonly showUser = computed(() => this.displayUser() !== null);
 
-  signInItems: MenuItem[] = [
-    { label: 'GitHub', icon: 'pi pi-github', command: () => this.signInWith('github') },
-    { label: 'Google', icon: 'pi pi-google', command: () => this.signInWith('google') },
-    { label: 'Microsoft', icon: 'pi pi-microsoft', command: () => this.signInWith('microsoft') },
-    { label: 'Apple', icon: 'pi pi-apple', command: () => this.signInWith('apple') },
-    { separator: true },
-    { label: 'Email', icon: 'pi pi-envelope', command: () => this.router.navigateByUrl('/auth/login') },
-  ];
-
   toggleDarkMode() {
     this.layoutService.layoutConfig.update((state) => ({
       ...state,
       darkTheme: !state.darkTheme,
     }));
-  }
-
-  async signInWith(provider: string) {
-    switch (provider) {
-      case 'github': await this.authService.signInWithGitHub(); break;
-      case 'google': await this.authService.signInWithGoogle(); break;
-      case 'microsoft': await this.authService.signInWithMicrosoft(); break;
-      case 'apple': await this.authService.signInWithApple(); break;
-    }
   }
 
   async signOut() {

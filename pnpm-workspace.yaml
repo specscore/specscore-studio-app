@@ -12,3 +12,22 @@ allowBuilds:
   nx: true
   protobufjs: true
   re2: true
+
+# Only the self-contained auth-ui/web-component/browser entry is used.
+# Skip the peers reserved for the native Angular, Ionic, and Firebase entries.
+overrides:
+  '@sneat/auth-ui@0.27.60>@angular/common': '-'
+  '@sneat/auth-ui@0.27.60>@angular/core': '-'
+  '@sneat/auth-ui@0.27.60>@angular/forms': '-'
+  '@sneat/auth-ui@0.27.60>@angular/platform-browser': '-'
+  '@sneat/auth-ui@0.27.60>@angular/router': '-'
+  '@sneat/auth-ui@0.27.60>@ionic/angular': '-'
+  '@sneat/auth-ui@0.27.60>@sneat/api': '-'
+  '@sneat/auth-ui@0.27.60>@sneat/auth-core': '-'
+  '@sneat/auth-ui@0.27.60>@sneat/auth-models': '-'
+  '@sneat/auth-ui@0.27.60>@sneat/core': '-'
+  '@sneat/auth-ui@0.27.60>@sneat/random': '-'
+  '@sneat/auth-ui@0.27.60>@sneat/space-services': '-'
+  '@sneat/auth-ui@0.27.60>firebase': '-'
+minimumReleaseAgeExclude:
+  - '@sneat/auth-ui@0.27.60'

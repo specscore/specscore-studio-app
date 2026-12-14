@@ -1,22 +1,25 @@
-import { Component, inject, signal } from '@angular/core';
-import { Router, ActivatedRoute } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { DividerModule } from 'primeng/divider';
-import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { FormsModule } from '@angular/forms';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, inject } from '@angular/core';
+import { ActivatedRoute, PRIMARY_OUTLET, Router, RouterLink, UrlTree } from '@angular/router';
+import {
+  defineSneatSignIn,
+  type OAuthProviderId,
+  type SneatSignInActions,
+} from '@sneat/auth-ui/web-component/browser';
 import { AuthService } from '@/app/core/services/auth.service';
+
+// This app uses Angular 21; the browser entry bundles its own Angular runtime.
+defineSneatSignIn();
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ButtonModule, DividerModule, InputTextModule, MessageModule, ProgressSpinnerModule, FormsModule],
+  imports: [RouterLink],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <div
-      class="bg-surface-50 dark:bg-surface-950 flex items-center justify-center min-h-screen min-w-screen overflow-hidden"
+      class="bg-surface-50 dark:bg-surface-950 flex items-center justify-center min-h-dvh px-3 py-6"
     >
-      <div class="flex flex-col items-center justify-center">
+      <div class="w-full max-w-md">
         <div
           style="
             border-radius: 56px;
@@ -29,7 +32,7 @@ import { AuthService } from '@/app/core/services/auth.service';
           "
         >
           <div
-            class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20"
+            class="w-full bg-surface-0 dark:bg-surface-900 py-12 px-6 sm:py-16 sm:px-12"
             style="border-radius: 53px"
           >
             <div class="text-center mb-8">
@@ -46,119 +49,77 @@ import { AuthService } from '@/app/core/services/auth.service';
                   fill="var(--primary-color)"
                 />
               </svg>
-              <div
+              <h1
                 class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4"
               >
                 Sign in to SpecsCore
-              </div>
+              </h1>
               <span class="text-muted-color font-medium"
                 >Browse specifications from your GitHub repositories</span
               >
             </div>
 
-            <div class="flex flex-col items-center gap-4 w-full">
-              @if (errorMessage()) {
-                <p-message severity="error" [text]="errorMessage()!" styleClass="w-full" />
-              }
-
-              <p-button
-                label="Sign in with GitHub"
-                icon="pi pi-github"
-                styleClass="w-full"
-                [loading]="loading()"
-                [disabled]="loading()"
-                (onClick)="signInWith('github')"
-              />
-              <p-button
-                label="Sign in with Google"
-                icon="pi pi-google"
-                styleClass="w-full"
-                severity="secondary"
-                [outlined]="true"
-                [loading]="loading()"
-                [disabled]="loading()"
-                (onClick)="signInWith('google')"
-              />
-              <p-button
-                label="Sign in with Microsoft"
-                icon="pi pi-microsoft"
-                styleClass="w-full"
-                severity="secondary"
-                [outlined]="true"
-                [loading]="loading()"
-                [disabled]="loading()"
-                (onClick)="signInWith('microsoft')"
-              />
-              <p-button
-                label="Sign in with Apple"
-                icon="pi pi-apple"
-                styleClass="w-full"
-                severity="secondary"
-                [outlined]="true"
-                [loading]="loading()"
-                [disabled]="loading()"
-                (onClick)="signInWith('apple')"
-              />
-
-              <p-divider align="center">
-                <span class="text-muted-color text-sm">or</span>
-              </p-divider>
-
-              <div class="flex flex-col gap-2 w-full">
-                <label for="email" class="text-sm font-medium">Email</label>
-                <input
-                  pInputText
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  [(ngModel)]="email"
-                  class="w-full"
-                />
-                <p-button
-                  label="Continue with Email"
-                  icon="pi pi-envelope"
-                  styleClass="w-full"
-                  severity="secondary"
-                  [disabled]="true"
-                />
-                <span class="text-muted-color text-xs text-center">Email sign-in coming soon</span>
-              </div>
-            </div>
+            <sneat-sign-in
+              providers="github.com,google.com,microsoft.com,apple.com"
+              [actions]="signInActions"
+            />
+            <a class="block text-center text-primary mt-6" [routerLink]="backUrl">
+              {{ backLabel }}
+            </a>
           </div>
         </div>
       </div>
     </div>
+  `,
+  styles: `
+    sneat-sign-in {
+      --sneat-sign-in-accent: var(--primary-color);
+      --sneat-sign-in-surface: var(--p-form-field-background);
+      --sneat-sign-in-border: var(--p-form-field-border-color);
+      --sneat-sign-in-muted: var(--text-color-secondary);
+      --sneat-sign-in-danger: var(--p-form-field-invalid-placeholder-color);
+      --sneat-sign-in-radius: var(--p-form-field-border-radius);
+    }
   `,
 })
 export class Login {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly fromTopbar = this.router.currentNavigation()?.extras.state?.['fromTopbar'] === true;
+  protected readonly backUrl = (this.fromTopbar && this.getReturnUrl()) || '/';
+  protected readonly backLabel = this.backUrl.toString() === '/' ? 'Back to home' : 'Back to previous page';
 
-  readonly loading = signal(false);
-  readonly errorMessage = signal<string | null>(null);
-  email = '';
+  protected readonly signInActions: SneatSignInActions = {
+    signInWithProvider: async (provider, signal) => {
+      await this.signInWith(provider);
+      signal.throwIfAborted();
 
-  async signInWith(provider: string): Promise<void> {
-    this.loading.set(true);
-    this.errorMessage.set(null);
+      await this.router.navigateByUrl(this.getReturnUrl() ?? '/');
+    },
+  };
 
-    try {
-      switch (provider) {
-        case 'github': await this.authService.signInWithGitHub(); break;
-        case 'google': await this.authService.signInWithGoogle(); break;
-        case 'microsoft': await this.authService.signInWithMicrosoft(); break;
-        case 'apple': await this.authService.signInWithApple(); break;
-      }
-      const returnUrl =
-        this.route.snapshot.queryParamMap.get('returnUrl') || '/';
-      await this.router.navigateByUrl(returnUrl);
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : 'Sign-in failed. Please try again.';
-      this.errorMessage.set(message);
-    } finally {
-      this.loading.set(false);
+  private getReturnUrl(): UrlTree | undefined {
+    const url = this.route.snapshot.queryParamMap.get('returnUrl');
+    if (!url?.startsWith('/') || url.startsWith('//') || url.includes('\\')) return undefined;
+    const tree = this.router.parseUrl(url);
+    const segments = tree.root.children[PRIMARY_OUTLET]?.segments;
+    if (segments?.[0]?.path === 'auth' && segments?.[1]?.path === 'login') return undefined;
+    return tree;
+  }
+
+  private signInWith(provider: OAuthProviderId): Promise<void> {
+    switch (provider) {
+      case 'github.com':
+        return this.authService.signInWithGitHub();
+      case 'google.com':
+        return this.authService.signInWithGoogle();
+      case 'microsoft.com':
+        return this.authService.signInWithMicrosoft();
+      case 'apple.com':
+        return this.authService.signInWithApple();
+      default:
+        return Promise.reject(new Error('Unsupported sign-in provider'));
     }
   }
 }
