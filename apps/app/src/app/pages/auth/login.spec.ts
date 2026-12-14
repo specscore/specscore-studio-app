@@ -1,7 +1,13 @@
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, NavigationCancel, NavigationEnd, Router, convertToParamMap, provideRouter, withRouterConfig } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { filter, firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '@/app/core/services/auth.service';
+import authRoutes from './auth.routes';
 import { Login } from './login';
 
 vi.mock('@sneat/auth-ui/web-component/browser', () => ({
@@ -105,4 +111,103 @@ describe('Login', () => {
     );
     expect(navigate).not.toHaveBeenCalled();
   });
+});
+
+@Component({template: ''})
+class Destination {}
+
+describe('Login route during provider sign-in', () => {
+  const loginUrl = '/auth/login?returnUrl=%2Frequested';
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  async function enterLogin(signInWithGitHub: () => Promise<void>) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'previous', component: Destination },
+          { path: 'requested', component: Destination },
+          { path: 'auth', children: authRoutes },
+        ], withRouterConfig({ canceledNavigationResolution: 'computed' })),
+        provideLocationMocks(),
+        { provide: AuthService, useValue: { signInWithGitHub } },
+      ],
+    });
+
+    const router = TestBed.inject(Router);
+    const location = TestBed.inject(Location);
+    router.setUpLocationChangeListener();
+    const harness = await RouterTestingHarness.create('/previous');
+    await harness.navigateByUrl(loginUrl, Login);
+
+    const element = harness.routeNativeElement!.querySelector('sneat-sign-in')!;
+    const back = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a[role="link"]')!;
+    const attempt = element.actions!.signInWithProvider!('github.com', new AbortController().signal);
+    harness.detectChanges();
+
+    return { attempt, back, harness, location, router };
+  }
+
+  async function tryBackWhilePending(router: Router, location: Location) {
+    const cancelled = firstValueFrom(router.events.pipe(filter((event) => event instanceof NavigationCancel)));
+    location.back();
+    await cancelled;
+    expect(router.url).toBe(loginUrl);
+    expect(location.path()).toBe(loginUrl);
+  }
+
+  it('keeps the login route active until a late Firebase success commits the session', async () => {
+    const providerResult = deferred<string>();
+    let firebaseUser: string | null = null;
+    let routeWhenSessionChanged: string | undefined;
+    const { attempt, back, location, router } = await enterLogin(async () => {
+      firebaseUser = await providerResult.promise;
+      routeWhenSessionChanged = router.url;
+    });
+
+    expect(back.getAttribute('aria-disabled')).toBe('true');
+    expect(back.getAttribute('href')).toBeNull();
+    back.click();
+    expect(await router.navigateByUrl('/previous')).toBe(false);
+    await tryBackWhilePending(router, location);
+    expect(firebaseUser).toBeNull();
+
+    providerResult.resolve('synthetic signed-in user');
+    await attempt;
+
+    expect(firebaseUser).toBe('synthetic signed-in user');
+    expect(routeWhenSessionChanged).toBe(loginUrl);
+    expect(router.url).toBe('/requested');
+  });
+
+  it.each(['auth/popup-closed-by-user', 'auth/network-request-failed'])(
+    'restores browser Back when the pending provider rejects with %s',
+    async (code) => {
+      const providerResult = deferred<void>();
+      const { attempt, back, harness, location, router } = await enterLogin(() => providerResult.promise);
+
+      await tryBackWhilePending(router, location);
+      const rejected = expect(attempt).rejects.toEqual({ code });
+      providerResult.reject({ code });
+      await rejected;
+      harness.detectChanges();
+
+      expect(back.getAttribute('aria-disabled')).toBeNull();
+      expect(back.getAttribute('href')).toBe('/');
+      const backFinished = firstValueFrom(
+        router.events.pipe(filter((event) => event instanceof NavigationEnd && event.urlAfterRedirects === '/previous')),
+      );
+      location.back();
+      await backFinished;
+      expect(router.url).toBe('/previous');
+    },
+  );
 });

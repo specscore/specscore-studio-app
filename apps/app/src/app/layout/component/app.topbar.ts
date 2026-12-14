@@ -103,6 +103,8 @@ import { CachedUserService } from '@/app/core/services/cached-user.service';
       }
 
       <button
+        type="button"
+        aria-label="More actions"
         class="layout-topbar-menu-button layout-topbar-action"
         pStyleClass="@next"
         enterFromClass="hidden"

@@ -1,4 +1,4 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, inject } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core';
 import { ActivatedRoute, PRIMARY_OUTLET, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   defineSneatSignIn,
@@ -61,9 +61,16 @@ defineSneatSignIn();
 
             <sneat-sign-in
               providers="github.com,google.com,microsoft.com,apple.com"
+              busy-label="Finish signing in or close the sign-in window to go back."
               [actions]="signInActions"
             />
-            <a class="block text-center text-primary mt-6" [routerLink]="backUrl">
+            <a
+              class="block text-center text-primary mt-6"
+              role="link"
+              [routerLink]="providerPending() ? null : backUrl"
+              [attr.aria-disabled]="providerPending() ? 'true' : null"
+              [class.opacity-60]="providerPending()"
+            >
               {{ backLabel }}
             </a>
           </div>
@@ -90,14 +97,28 @@ export class Login {
   protected readonly backUrl = (this.fromTopbar && this.getReturnUrl()) || '/';
   protected readonly backLabel = this.backUrl.toString() === '/' ? 'Back to home' : 'Back to previous page';
 
+  protected readonly providerPending = signal(false);
+
   protected readonly signInActions: SneatSignInActions = {
     signInWithProvider: async (provider, signal) => {
-      await this.signInWith(provider);
       signal.throwIfAborted();
+      const returnUrl = this.getReturnUrl() ?? '/';
 
-      await this.router.navigateByUrl(this.getReturnUrl() ?? '/');
+      // The product auth service owns a Firebase popup that cannot be aborted.
+      this.providerPending.set(true);
+      try {
+        await this.signInWith(provider);
+      } finally {
+        this.providerPending.set(false);
+      }
+      signal.throwIfAborted();
+      await this.router.navigateByUrl(returnUrl);
     },
   };
+
+  canLeave(): boolean {
+    return !this.providerPending();
+  }
 
   private getReturnUrl(): UrlTree | undefined {
     const url = this.route.snapshot.queryParamMap.get('returnUrl');
