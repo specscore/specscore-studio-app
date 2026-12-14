@@ -6,5 +6,9 @@ import { Error } from './error';
 export default [
     { path: 'access', component: Access },
     { path: 'error', component: Error },
-    { path: 'login', component: Login },
+    {
+        path: 'login',
+        component: Login,
+        canDeactivate: [(page: Login) => page.canLeave()],
+    },
 ] as Routes;

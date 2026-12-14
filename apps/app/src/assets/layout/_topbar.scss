@@ -158,6 +158,46 @@
     }
 }
 
+@media (max-width: 480px) {
+    .layout-topbar {
+        padding-inline: 0.75rem;
+
+        .layout-topbar-logo-container,
+        .layout-topbar-logo {
+            min-width: 0;
+        }
+
+        .layout-topbar-logo {
+            font-size: 1.2rem;
+
+            svg {
+                flex: none;
+                width: 2rem;
+            }
+
+            > span {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
+
+        .layout-menu-button,
+        .layout-topbar-actions {
+            flex-shrink: 0;
+        }
+
+        .layout-topbar-actions,
+        .layout-config-menu {
+            gap: 0.25rem;
+        }
+
+        .layout-topbar-menu {
+            right: 0.75rem;
+        }
+    }
+}
+
 .config-panel {
     .config-panel-label {
         font-size: 0.875rem;
