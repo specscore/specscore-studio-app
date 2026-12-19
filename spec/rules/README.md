@@ -11,3 +11,6 @@ Architectural rules and constraints that apply across the entire SpecsCore App c
 ## Open Questions
 
 None at this time.
+
+---
+*This document follows the https://specscore.org/rules-index-specification*
