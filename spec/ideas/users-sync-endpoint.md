@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Draft
 ---
 
@@ -145,4 +145,4 @@ The two phases share a wire contract — the `SyncUserRequest` shape — so swap
 5. **Anonymous sign-in (`UserDbo.IsAnonymous`) — supported on this flow or not?** The current `AuthService` doesn't offer anonymous sign-in, but `UserDbo` has a field for it. Decide whether to accept anonymous syncs or reject.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

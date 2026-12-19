@@ -1,10 +1,10 @@
 ---
-format: https://specscore.md/plans-index-specification
+format: https://specscore.org/plans-index-specification
 ---
 
 # SpecsCore Plans
 
-Plans turn approved Features into ordered, lint-clean implementation tasks. See the [Plan feature](https://specscore.md/plan-specification) for the artifact schema.
+Plans turn approved Features into ordered, lint-clean implementation tasks. See the [Plan feature](https://specscore.org/plan-specification) for the artifact schema.
 
 ## Index
 
@@ -17,4 +17,4 @@ Plans turn approved Features into ordered, lint-clean implementation tasks. See 
 None at this time.
 
 ---
-*This document follows the https://specscore.md/plans-index-specification*
+*This document follows the https://specscore.org/plans-index-specification*

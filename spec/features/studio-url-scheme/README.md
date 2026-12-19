@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -336,4 +336,4 @@ Scenario: the `#page=` hash selects an in-page directory view
 - UX copy on the unsupported-source page: the component is intentionally generic in this revision; finalize the wording before the v1 launch so it doesn't read as a Studio bug to a user who hit a bad URL.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

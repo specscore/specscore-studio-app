@@ -93,4 +93,4 @@ Add `#page=` URL-fragment handling per REQ:page-view-hash. ProjectPage detects w
 - Cloudflare zone-level Transform Rules could alternatively emit `Referrer-Policy` for the entire `specscore.studio` zone (Task 7) without Worker code. The Worker approach keeps the rule colocated with the app and easy to grep; the zone-level rule covers all subpaths (including the Astro marketing site) uniformly. Pick at implementation time.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Conceptual
 ---
 
@@ -101,4 +101,4 @@ Not defined yet.
 - ~~Should there be an "Unlink" action for optional providers, or is linking one-way?~~ **Resolved:** Yes — linked providers show "Connected | X" where X disconnects the provider. The last remaining provider cannot be disconnected.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

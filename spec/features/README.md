@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/features-index-specification
+format: https://specscore.org/features-index-specification
 ---
 
 # Features
@@ -8,11 +8,11 @@ format: https://specscore.md/features-index-specification
 
 | Feature | Status | Description |
 |---------|--------|-------------|
-| [authentication](authentication/README.md) | Conceptual | GitHub OAuth via Firebase Auth with incremental scope upgrades |
-| [home-page](home-page/README.md) | Conceptual | Default view for visitors — card grid for discovery and onboarding |
-| [project-page](project-page/README.md) | Approved | Project view showing GitHub README with sidebar navigation to specs and runners |
-| [studio-url-scheme](studio-url-scheme/README.md) | Approved | Canonical deep-link URL contract: routes, query params, legacy redirect, forge-host allow-list, path validation |
-| [user-auth-card](user-auth-card/README.md) | Conceptual | Auth-state-aware card showing linked providers when signed in |
+| [Authentication](authentication/README.md) | Conceptual | Authentication in SpecsCore App uses Firebase Authentication with GitHub as the OAuth provider. Users sign in with minimal permissions (`read:user`), and additional GitHub scopes are requested incrementally when specific actions require them. Firebase manages sessions and token refresh. |
+| [Home Page](home-page/README.md) | Conceptual | The home page is the default view for unauthenticated visitors to SpecsCore App. It presents a responsive card grid that serves both discovery (understanding what SpecsCore offers) and onboarding (getting started). Six cards give equal-weight paths into the product: GitHub sign-in, project exploration, cloud VM trial, GitHub App installation, local quickstart, and community activity. |
+| [Project Page](project-page/README.md) | Approved | The project page is the main view for a SpecsCore project in the Hub. It displays the root README.md from the project's main GitHub repository and provides sidebar navigation to project-specific sections such as specifications (Features, Plans) and Runners. |
+| [Studio URL Scheme](studio-url-scheme/README.md) | Approved | The Studio URL Scheme defines the canonical deep-link URLs that point from SpecsCore artifacts (in any consumer repo) into SpecsCore Studio. It owns the route shapes, query-parameter contract, legacy redirects, and the security gates around untrusted URL inputs. Downstream features (project page, future spec viewers) consume these routes but do not redefine them. |
+| [User Auth Card](user-auth-card/README.md) | Conceptual | The home page shows a sign-in card when the user is unauthenticated and a user auth card when authenticated. The user auth card displays a list of supported auth providers with their linked/unlinked status, allowing users to connect additional identity providers to their account. |
 
 ## Feature Summaries
 
@@ -62,4 +62,4 @@ graph LR
 | [user-auth-card](user-auth-card/README.md) | 3 |
 
 ---
-*This document follows the https://specscore.md/features-index-specification*
+*This document follows the https://specscore.org/features-index-specification*

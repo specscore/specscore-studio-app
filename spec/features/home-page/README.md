@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Conceptual
 ---
 
@@ -98,4 +98,4 @@ Data refreshes on page load (not real-time). Shows placeholder/skeleton state wh
 - Acceptance criteria for the remaining cards (Sign in, GitHub App, Getting Started, Community Pulse) and layout breakpoints are not yet defined.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -280,4 +280,4 @@ Scenario: clicking a project on the home page navigates to its canonical URL
 - Menu cache invalidation on branch change: when the user changes `?ref=` to a different branch, the directory tree from the previous branch is cached and re-used. Acceptable today (most projects' directory structure doesn't churn per-branch), but the `?ref=` change ought to invalidate the menu cache eventually.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

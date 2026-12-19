@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Conceptual
 ---
 
@@ -90,4 +90,4 @@ These are stored alongside the GitHub access token under the user's UID.
 - Should mobile sign-in (`signInWithRedirect`) be tested as a separate acceptance criterion, or is it covered implicitly by AC-1?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*
