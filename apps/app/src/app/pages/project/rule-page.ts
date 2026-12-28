@@ -13,6 +13,7 @@ import {
   parseFeature,
   readable,
   sourceBlocks,
+  type SourceBlock,
 } from '@/app/core/public-repo/spec-document';
 import { SourceBlocksComponent } from './source-blocks';
 
@@ -183,13 +184,13 @@ export function githubActions(
               <div class="min-w-0" data-column="code">
                 @if (r.code.length) {
                   <app-source-blocks
-                    [label]="codeLabel()"
+                    [label]="language(r.code, 'Code')"
                     [note]="firstCoded() === r.slug ? codeNote : ''"
                     [blocks]="r.code"
                     [base]="blobUrl()"
                   />
                 } @else if (file().commit) {
-                  <h3 class="rule-label">{{ codeLabel() }}</h3>
+                  <h3 class="rule-label">Code</h3>
                   <p class="text-muted-color m-0">
                     No code points to this requirement.
                   </p>
@@ -219,7 +220,7 @@ export function githubActions(
                 >
                   @if (proofs().has(r.slug)) {
                     <app-source-blocks
-                      [label]="modelLabel()"
+                      [label]="language(r.models, 'Formal model')"
                       [note]="modelNote"
                       [blocks]="r.models"
                       [base]="blobUrl()"
@@ -242,7 +243,7 @@ export function githubActions(
                   </summary>
                   <app-source-blocks
                     label="Tests"
-                    [note]="firstTested() === r.slug ? testNote : ''"
+                    [note]="testNote"
                     [blocks]="tests"
                     [base]="blobUrl()"
                   />
@@ -416,23 +417,13 @@ export class RulePage {
     source: this.file,
     computation: () => new Set<string>(),
   });
-  readonly modelLabel = computed(() => this.language('models', 'Formal model'));
-  readonly codeLabel = computed(() => this.language('code', 'Code'));
   readonly firstCoded = computed(
     () => this.feature()?.requirements.find((r) => r.code.length)?.slug,
   );
-  readonly firstTested = computed(
-    () =>
-      this.feature()?.requirements.find((r) => this.testsOf(r).length)?.slug,
-  );
 
   /** Name a column after its language when it has only one. */
-  private language(kind: 'code' | 'models', otherwise: string): string {
-    const names = new Set(
-      this.feature()?.requirements.flatMap((r) =>
-        r[kind].map((block) => block.language),
-      ),
-    );
+  language(blocks: readonly SourceBlock[], otherwise: string): string {
+    const names = new Set(blocks.map((block) => block.language));
     return names.size === 1 ? [...names][0] : otherwise;
   }
 

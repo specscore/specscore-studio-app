@@ -39,7 +39,7 @@ const SHORT = 14;
                 tabindex="0"
                 role="region"
                 [attr.aria-label]="
-                  label() + ' in ' + block.path + ', line ' + block.start
+                  label() + ' in ' + block.path + ', ' + range(block)
                 "
               ><code>{{ shown(block) }}</code></pre>
             </div>
@@ -126,6 +126,14 @@ export class SourceBlocksComponent {
   numbers(block: SourceBlock): string {
     const count = this.shown(block).split('\n').length;
     return Array.from({ length: count }, (_, i) => block.start + i).join('\n');
+  }
+
+  /** The lines on screen in words, because their numbers are decoration. */
+  range(block: SourceBlock): string {
+    const last = block.start + this.shown(block).split('\n').length - 1;
+    return last > block.start
+      ? `lines ${block.start} to ${last}`
+      : `line ${block.start}`;
   }
 
   address(block: SourceBlock): string {

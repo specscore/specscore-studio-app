@@ -55,7 +55,7 @@ On `spec/features/{slug}`, show each `REQ` with the blocks whose comments point 
 
 Show each requirement beside its code, in two columns. When a formal model is linked, offer a *Show the proof* button that adds the model as a third column for that requirement, and hides it again. Keep proofs closed at first. Say in the open column that the proof is about the model and that Studio does not run it.
 
-Name a column after its language when it has only one, such as Lean or Starlark. Show real line numbers. On narrower screens put the parts below each other: the specification, the code, then the proof.
+Name a column after its language when it has only one, such as Lean or Starlark. Show real line numbers. On a middle-sized screen put the open proof below the other two. On a small one put all parts below each other: the specification, the code, then the proof.
 
 Match whole requirements only. A row says that its parts are linked, not that single lines or steps correspond. Nothing could check such smaller matches.
 
@@ -65,7 +65,7 @@ Show an acceptance criterion under the requirement it verifies. Use its `(verifi
 
 #### REQ: explain-in-place
 
-Explain in one sentence what code, a formal model and tests are for, the first time each appears. State that a proof is about the model and not about the code itself.
+Explain in one sentence what code, a formal model and tests are for, where each appears. State that a proof is about the model and not about the code itself.
 
 #### REQ: exact-version
 
@@ -95,7 +95,8 @@ At 320 CSS pixels the page has no sideways scrolling. Long code lines scroll ins
 Scenario: a player reads the Farm rule without an account
 **Given** a visitor who is not signed in
 **When** they open `/app/github.com/sneat-games/hextlers-ext-farm/spec/features/farm`
-**Then** the page shows the Farm requirements, each beside its Starlark, Lean and Go blocks and its example, and the exact commit, without a request to GitHub's API
+**Then** the page shows the Farm requirements, each beside its Starlark and with its example, and the exact commit, without a request to GitHub's API
+**And** they can open the Lean proof and the Go tests of each requirement
 
 ### AC: three-columns (verifies REQ:three-columns)
 

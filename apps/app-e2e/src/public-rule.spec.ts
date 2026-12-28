@@ -36,6 +36,10 @@ const archive = gzipSync(
       `# ${MARK}:implements feature/farm#req:${LONG}\nCOST = "${'wood '.repeat(60)}"\n`,
     ),
     entry(
+      'farm-HEAD/farm_test.go',
+      `// ${MARK}:verifies feature/farm#req:${LONG}\nfunc TestPays() {}\n`,
+    ),
+    entry(
       'farm-HEAD/pack/Farm.lean',
       `-- ${MARK}:formalizes feature/farm#req:${LONG}\ntheorem pays : True := trivial\n`,
     ),
@@ -57,6 +61,10 @@ test('a signed-out visitor reads a rule on a small phone', async ({ page }) => {
   const rule = page.locator(`[data-requirement="${LONG}"]`);
   await expect(rule.getByRole('heading', { name: 'Starlark' })).toBeVisible();
   await expect(rule.locator('[data-example=pays]')).toContainText('a farm');
+  await rule.getByRole('button', { name: 'Show the proof' }).click();
+  await expect(rule.getByRole('heading', { name: 'Lean' })).toBeVisible();
+  await rule.locator('summary').click();
+  await expect(rule.getByText('Checks that run the code')).toBeVisible();
   await expect(page.getByTestId('commit')).toHaveText(COMMIT.slice(0, 7));
 
   expect(
