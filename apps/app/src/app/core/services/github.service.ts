@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, of } from 'rxjs';
 import { AuthService } from './auth.service';
+import { PublicRepoService } from '../public-repo/public-repo.service';
 
 interface CacheEntry {
   html: string;
@@ -23,6 +24,7 @@ const CACHE_TTL = 10 * 60 * 1000; // 10 minutes
 @Injectable({ providedIn: 'root' })
 export class GitHubService {
   private readonly authService = inject(AuthService);
+  private readonly publicRepos = inject(PublicRepoService);
   private readonly cache = new Map<string, CacheEntry>();
   private readonly dirCache = new Map<string, DirCacheEntry>();
 
@@ -80,29 +82,30 @@ export class GitHubService {
     return html;
   }
 
-  fetchDirectoryContents(owner: string, repo: string, path: string): Observable<GitHubDirectoryEntry[]> {
-    const key = `dir:${owner}/${repo}/${path}`;
+  fetchDirectoryContents(owner: string, repo: string, path: string, ref?: string): Observable<GitHubDirectoryEntry[]> {
+    const key = `dir:${owner}/${repo}/${path}@${ref ?? ''}`;
     const entry = this.dirCache.get(key);
     if (entry && Date.now() - entry.timestamp < CACHE_TTL) {
       return of(entry.entries);
     }
-    return from(this.fetchDirectoryContentsAsync(owner, repo, path));
+    return from(this.fetchDirectoryContentsAsync(owner, repo, path, ref));
   }
 
-  fetchFileHtml(owner: string, repo: string, path: string, skipCache = false): Observable<string> {
-    const key = `file:${owner}/${repo}/${path}`;
+  fetchFileHtml(owner: string, repo: string, path: string, skipCache = false, ref?: string): Observable<string> {
+    const key = `file:${owner}/${repo}/${path}@${ref ?? ''}`;
     if (!skipCache) {
       const entry = this.cache.get(key);
       if (entry && Date.now() - entry.timestamp < CACHE_TTL) {
         return of(entry.html);
       }
     }
-    return from(this.fetchFileHtmlAsync(owner, repo, path));
+    return from(this.fetchFileHtmlAsync(owner, repo, path, ref));
   }
 
-  private async fetchFileHtmlAsync(owner: string, repo: string, path: string): Promise<string> {
+  private async fetchFileHtmlAsync(owner: string, repo: string, path: string, ref?: string): Promise<string> {
+    const refQuery = ref ? `?ref=${encodeURIComponent(ref)}` : '';
     const response = await fetch(
-      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}`,
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}${refQuery}`,
       { headers: this.buildHeaders('application/vnd.github.html+json') },
     );
 
@@ -117,7 +120,7 @@ export class GitHubService {
     }
 
     const html = this.rewriteRelativeImageUrls(await response.text(), owner, repo);
-    this.cache.set(`file:${owner}/${repo}/${path}`, { html, timestamp: Date.now() });
+    this.cache.set(`file:${owner}/${repo}/${path}@${ref ?? ''}`, { html, timestamp: Date.now() });
     return html;
   }
 
@@ -143,9 +146,22 @@ export class GitHubService {
     return "You don't have access to this repository.";
   }
 
-  private async fetchDirectoryContentsAsync(owner: string, repo: string, path: string): Promise<GitHubDirectoryEntry[]> {
+  private async fetchDirectoryContentsAsync(owner: string, repo: string, path: string, ref?: string): Promise<GitHubDirectoryEntry[]> {
+    // The page has usually downloaded the public archive already. Reading it
+    // keeps signed-out visitors clear of GitHub's API limit.
+    const archive = await this.publicRepos.load(owner, repo, ref).catch(() => null);
+    if (archive) {
+      const names = new Set<string>();
+      for (const file of archive.files.keys()) {
+        if (!file.startsWith(`${path}/`)) continue;
+        const [name, ...deeper] = file.slice(path.length + 1).split('/');
+        if (deeper.length) names.add(name);
+      }
+      return [...names].sort((a, b) => a.localeCompare(b)).map((name) => ({ name, path: `${path}/${name}`, type: 'dir' as const }));
+    }
+    const refQuery = ref ? `?ref=${encodeURIComponent(ref)}` : '';
     const response = await fetch(
-      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}`,
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}${refQuery}`,
       { headers: this.buildHeaders('application/vnd.github.v3+json') },
     );
 
@@ -162,7 +178,7 @@ export class GitHubService {
       .map((item) => ({ name: item.name, path: item.path, type: 'dir' as const }))
       .sort((a, b) => a.name.localeCompare(b.name));
 
-    const key = `dir:${owner}/${repo}/${path}`;
+    const key = `dir:${owner}/${repo}/${path}@${ref ?? ''}`;
     this.dirCache.set(key, { entries, timestamp: Date.now() });
     return entries;
   }

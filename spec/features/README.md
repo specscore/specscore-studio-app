@@ -13,6 +13,7 @@ format: https://specscore.org/features-index-specification
 | [Project Page](project-page/README.md) | Approved | The project page is the main view for a SpecsCore project in the Hub. It displays the root README.md from the project's main GitHub repository and provides sidebar navigation to project-specific sections such as specifications (Features, Plans) and Runners. |
 | [Studio URL Scheme](studio-url-scheme/README.md) | Approved | The Studio URL Scheme defines the canonical deep-link URLs that point from SpecsCore artifacts (in any consumer repo) into SpecsCore Studio. It owns the route shapes, query-parameter contract, legacy redirects, and the security gates around untrusted URL inputs. Downstream features (project page, future spec viewers) consume these routes but do not redefine them. |
 | [User Auth Card](user-auth-card/README.md) | Conceptual | The home page shows a sign-in card when the user is unauthenticated and a user auth card when authenticated. The user auth card displays a list of supported auth providers with their linked/unlinked status, allowing users to connect additional identity providers to their account. |
+| [Public rule page](public-rule-page/README.md) | Draft | Show one public specification to anyone, with each requirement beside the code, formal model and tests that belong to it. |
 
 ## Feature Summaries
 

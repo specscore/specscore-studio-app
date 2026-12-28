@@ -20,8 +20,8 @@ We build with our own tooling:
 ## What it does
 
 - Sign in with GitHub / Google / Microsoft / Apple (Firebase Auth)
-- Open any GitHub repo containing SpecsCore specs and browse its `spec/features/`, `spec/plans/`, `spec/architecture/`, `spec/tests/` directories
-- Render specification Markdown using GitHub's HTML-rendering API
+- Read any public GitHub repository with SpecsCore specs, without signing in. Sign in only for private ones. Browse its `spec/features/`, `spec/plans/`, `spec/architecture/`, `spec/tests/` directories
+- Show each requirement beside the code, formal model and tests that point to it, at an exact version
 - Per-user saved projects (Firestore-backed, planned)
 
 ## Tech stack

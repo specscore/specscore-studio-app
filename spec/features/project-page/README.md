@@ -104,7 +104,7 @@ The file-vs-directory choice is a heuristic on the final segment's extension —
 
 #### REQ: content-fetch-uses-server-rendered-html
 
-The page MUST request HTML directly from GitHub (`Accept: application/vnd.github.html+json`) rather than fetching raw Markdown and rendering it client-side. This delegates the Markdown dialect, syntax-highlighting, and emoji rendering to GitHub's renderer — matching what users see on GitHub.com — and keeps a Markdown parser out of the SPA bundle. The returned HTML is bound via `[innerHTML]` and the response stream is treated as trusted (GitHub renders the file's source under its own sanitization rules).
+Public GitHub repositories follow [Public rule page](../public-rule-page/README.md#req-public-without-sign-in). This requirement covers repositories that cannot be read publicly. The page MUST request HTML directly from GitHub (`Accept: application/vnd.github.html+json`) rather than fetching raw Markdown and rendering it client-side. This delegates the Markdown dialect, syntax-highlighting, and emoji rendering to GitHub's renderer — matching what users see on GitHub.com — and keeps a Markdown parser out of the SPA bundle. The returned HTML is bound via `[innerHTML]` and the response stream is treated as trusted (GitHub renders the file's source under its own sanitization rules).
 
 #### REQ: content-fetch-respects-ref
 
@@ -124,7 +124,7 @@ The content area MUST render one of the following observable states based on aut
 
 | State | Trigger | Display |
 |---|---|---|
-| `not_authenticated` | User is not signed in OR has no linked GitHub identity | "Sign in with GitHub to view project content" prompt with sign-in button |
+| `not_authenticated` | The repository cannot be read publicly, and the user is not signed in | "Sign in with GitHub" prompt that says the repository may be private, misspelled or missing |
 | `loading` | Fetch in flight | Spinner (PrimeNG `pi-spinner` animated) |
 | `loaded` | Fetch succeeded | Rendered HTML in a `.markdown-body` container with a refresh button in the header showing the addressed `{path}` (or `README` for the bare-repo case) |
 | `no_readme` | Fetch returned HTTP 404 against a directory-style path's `{path}/README.md` | "No README.md found at this location." with the requested path |
@@ -213,9 +213,9 @@ Scenario: a repeat visit within the cache TTL serves from memory
 ### AC: unauthenticated-prompts-signin (verifies REQ:content-states)
 
 Scenario: an unauthenticated visitor is prompted to sign in
-**Given** the user is not signed in (or has no linked GitHub identity)
+**Given** the user is not signed in and `owner/repo` cannot be read publicly
 **When** the user navigates to `/app/github.com/owner/repo`
-**Then** the main content area renders the "Sign in with GitHub to view project content" prompt (state = `not_authenticated`) instead of attempting a GitHub API call
+**Then** the main content area renders the "Sign in with GitHub" prompt (state = `not_authenticated`) instead of attempting a GitHub API call
 
 ### AC: sidebar-shows-project-menu (verifies REQ:menu-canonical-link-shape)
 

@@ -115,7 +115,8 @@ export class AppMenu implements OnInit {
 
     private buildProjectMenu(coords: PathCoordinates): MenuItem[] {
         const projectRoot = `/${coords.git_host}/${coords.org}/${coords.repo}`;
-        const projectKey = projectRoot;
+        // Another version can have other specifications.
+        const projectKey = `${projectRoot}@${coords.ref ?? ''}`;
 
         if (projectKey !== this.lastProjectKey) {
             this.lastProjectKey = projectKey;
@@ -283,7 +284,7 @@ export class AppMenu implements OnInit {
         if (this.specChildrenCache.has(dirPath) || this.loadingPaths.has(dirPath)) return;
 
         this.loadingPaths.add(dirPath);
-        this.githubService.fetchDirectoryContents(coords.org, coords.repo, dirPath).subscribe({
+        this.githubService.fetchDirectoryContents(coords.org, coords.repo, dirPath, coords.ref).subscribe({
             next: (entries) => {
                 this.loadingPaths.delete(dirPath);
                 this.specChildrenCache.set(dirPath, entries);

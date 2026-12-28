@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test the Worker
+        run: node --test worker/index.test.mjs
+
       - name: Run unit tests
         run: pnpm exec nx test app
 
