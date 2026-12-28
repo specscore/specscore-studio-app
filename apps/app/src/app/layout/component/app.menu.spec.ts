@@ -45,6 +45,9 @@ describe('AppMenu', () => {
       fixture.componentInstance.model().flatMap((group) => group.items ?? []);
     await settle();
     expect(links().every((link) => !link.queryParams)).toBe(true);
+    // Requests for the earlier version are still queued at this moment.
+    coordinates.set({ ...(coordinates() as object), ref: 'v6' });
+    fixture.detectChanges();
     coordinates.set({ ...(coordinates() as object), ref: 'v7' });
     fetchDirectoryContents.mockClear();
     await settle();
