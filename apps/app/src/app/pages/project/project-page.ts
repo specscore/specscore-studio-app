@@ -448,34 +448,35 @@ export class ProjectPage implements OnDestroy {
           throw error;
       }
       if (!current()) return;
-      const path = archive
-        ? candidates.find(
-            (name) => archive.files.has(name) || archive.skipped.has(name),
-          )
-        : candidates[0];
-      if (!path) {
-        this.state.set('no_readme');
-        return;
+      // Without the archive, every possible name has to be tried.
+      const paths = archive
+        ? candidates
+            .filter(
+              (name) => archive.files.has(name) || archive.skipped.has(name),
+            )
+            .slice(0, 1)
+        : candidates;
+      for (const path of paths) {
+        const bytes = archive?.files.get(path);
+        try {
+          const text = bytes
+            ? new TextDecoder().decode(bytes)
+            : await this.publicRepos.loadFile(
+                owner,
+                repo,
+                path,
+                archive?.commit ?? ref,
+              );
+          if (current()) show(path, text, archive);
+          return;
+        } catch (error) {
+          if (!(error instanceof PublicRepoError) || error.code !== 'not_found')
+            throw error;
+          if (!current()) return;
+        }
       }
-      const bytes = archive?.files.get(path);
-      let text: string;
-      try {
-        text = bytes
-          ? new TextDecoder().decode(bytes)
-          : await this.publicRepos.loadFile(
-              owner,
-              repo,
-              path,
-              archive?.commit ?? ref,
-            );
-      } catch (error) {
-        if (!(error instanceof PublicRepoError) || error.code !== 'not_found')
-          throw error;
-        // The repository is public. Only this file is missing.
-        if (current()) this.state.set('no_readme');
-        return;
-      }
-      if (current()) show(path, text, archive);
+      // The repository is public. Only this file is missing.
+      this.state.set('no_readme');
     } catch (error) {
       if (!current()) return;
       const code =

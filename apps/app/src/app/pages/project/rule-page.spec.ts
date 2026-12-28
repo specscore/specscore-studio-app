@@ -399,4 +399,13 @@ describe('real SpecsCore forms', () => {
       ['farm', 'feature/farm', '', 'parent', 'parent/farm'].map(placed),
     ).toEqual([1, 1, 1, 0, 0]);
   });
+
+  it('reads a plain name in a Requirements line', () => {
+    const f = parseFeature(
+      '# Feature: F\n\n#### REQ: example\n\nA.\n\n#### REQ: other\n\nB.\n\n### AC: example\n\n**Requirements:** REQ:other\n\nC.',
+      new Map(),
+      'farm',
+    );
+    expect(f.requirements.map((r) => r.examples.length)).toEqual([0, 1]);
+  });
 });

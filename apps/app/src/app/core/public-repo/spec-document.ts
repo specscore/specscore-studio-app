@@ -194,7 +194,9 @@ export function parseFeature(
       // Both documented forms: in the heading, or a Requirements line.
       const line = /^\*\*Requirements:\*\*(.*)$/m.exec(body)?.[1] ?? '';
       const verifies = [
-        ...[...ac[2].matchAll(/REQ:([a-z0-9-]+)/g)].map((m) => m[1]),
+        ...[...`${ac[2]} ${line}`.matchAll(/REQ:([a-z0-9-]+)/g)].map(
+          (m) => m[1],
+        ),
         // Another feature may have a requirement with the same name. Such an
         // example is known to belong elsewhere, so it keeps an empty name.
         ...[...line.matchAll(/([a-z0-9/-]*)#req:([a-z0-9-]+)/g)].map(
