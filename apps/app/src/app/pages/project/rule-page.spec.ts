@@ -13,6 +13,9 @@ import {
 } from '@/app/core/public-repo/spec-document';
 import { resolveLink } from '@/app/core/public-repo/markdown';
 
+/** Kept apart, so that tools do not take the samples for real references. */
+const MARK = 'specscore';
+
 const SPEC = `---
 status: Implementing
 ---
@@ -67,12 +70,12 @@ None at this time.
 *This document follows the https://specscore.org/feature-specification*
 `;
 
-const STAR = `# specscore:implements feature/farm#req:build
-# specscore:implements feature/farm#req:city-link
+const STAR = `# ${MARK}:implements feature/farm#req:build
+# ${MARK}:implements feature/farm#req:city-link
 def propose():
     return "built"
 
-# specscore:implements feature/other#req:build
+# ${MARK}:implements feature/other#req:build
 def other():
     pass
 `;
@@ -86,10 +89,10 @@ const file = (over: Partial<PublicFile> = {}): PublicFile => ({
     Object.entries({
       'pack/farm.star': STAR,
       'pack/Farm.lean':
-        '-- specscore:formalizes feature/farm#req:build\ntheorem once : True := trivial\n',
-      'farm_test.go': `// specscore:verifies feature/farm#ac:build\nfunc TestBuild() {\n${'\tstep()\n'.repeat(30)}}\n`,
-      'README.md': 'specscore:implements feature/farm#req:build',
-      Makefile: 'specscore:implements feature/farm#req:build',
+        `-- ${MARK}:formalizes feature/farm#req:build\ntheorem once : True := trivial\n`,
+      'farm_test.go`: `// ${MARK}:verifies feature/farm#ac:build\nfunc TestBuild() {\n${`\tstep()\n'.repeat(30)}}\n`,
+      'README.md': `${MARK}:implements feature/farm#req:build`,
+      Makefile: `${MARK}:implements feature/farm#req:build`,
     }).map(([path, text]) => [path, new TextEncoder().encode(text)]),
   ),
   ...over,
@@ -167,7 +170,12 @@ describe('links', () => {
     expect(resolveLink('p.png', place, true)).toBe(
       'https://github.com/ana/rule/raw/c1/spec/features/farm/p.png',
     );
-    expect(resolveLink('#here', place)).toBe('#here');
+    expect(resolveLink('#here', place)).toBe(
+      'https://github.com/ana/rule/blob/c1/spec/features/farm/README.md#here',
+    );
+    expect(resolveLink('../../../../../../other/repo', place)).toBe(
+      'https://github.com/ana/rule/blob/c1/other/repo',
+    );
     expect(resolveLink('mailto:a@example.com', place)).toBe(
       'mailto:a@example.com',
     );
@@ -190,9 +198,11 @@ describe('RulePage', () => {
   it('shows each requirement beside its code, model, tests and example', () => {
     const page = render();
     const build = page.querySelector('[data-requirement=build]') as HTMLElement;
-    expect([...build.querySelectorAll('h4')].map((h) => h.textContent)).toEqual(
-      ['Code', 'Formal model', 'Tests'],
-    );
+    expect(
+      [...build.querySelectorAll('app-source-blocks h3')].map(
+        (h) => h.textContent,
+      ),
+    ).toEqual(['Code', 'Formal model', 'Tests']);
     expect(build.querySelector('app-source-blocks pre')?.textContent).toContain(
       'def propose',
     );
@@ -205,7 +215,7 @@ describe('RulePage', () => {
     ).not.toContain('What actually runs.');
     expect(
       page.querySelector('[data-requirement=unwritten]')?.textContent,
-    ).toContain('No code points to this requirement yet.');
+    ).toContain('No code points to this requirement.');
     expect(page.querySelector('[data-testid=commit]')?.textContent).toBe(
       'bbbbbbb',
     );
@@ -260,15 +270,22 @@ describe('RulePage', () => {
       'edit',
     );
     expect(actions.map((a) => a.op)).toEqual(['edit', 'ask', 'request-change']);
+    expect(actions[0].label).toBe('View on GitHub');
     expect(actions[0].href).toBe(
-      'https://github.com/ana/rule/blob/v1/spec/features/farm/README.md',
+      `https://github.com/ana/rule/blob/${'b'.repeat(40)}/spec/features/farm/README.md`,
     );
     expect(new URL(actions[1].href).searchParams.get('title')).toBe(
       'Question: Farm',
     );
     expect(new URL(actions[1].href).searchParams.get('body')).toContain(
-      'https://specscore.studio/app/x',
+      `https://specscore.studio/app/x?ref=${'b'.repeat(40)}`,
     );
+    expect(
+      githubActions(file(), 'Farm', 'x').find((a) => a.op === 'edit'),
+    ).toMatchObject({
+      label: 'Edit on GitHub',
+      href: 'https://github.com/ana/rule/blob/HEAD/spec/features/farm/README.md',
+    });
     expect(
       render({}, 'request-change').querySelector('[data-testid=chosen-action]')
         ?.textContent,
@@ -289,5 +306,58 @@ describe('RulePage', () => {
     expect(page.querySelector('img')?.getAttribute('src')).toBe(
       `https://github.com/ana/rule/raw/${'b'.repeat(40)}/a.png`,
     );
+  });
+
+  it('links an ordinary file to itself whatever the action', () => {
+    const page = render({ path: 'README.md', markdown: 'Hi' }, 'edit');
+    const link = [...page.querySelectorAll('a')].find(
+      (a) => a.textContent === 'GitHub',
+    );
+    expect(link?.getAttribute('href')).toBe(
+      `https://github.com/ana/rule/blob/${'b'.repeat(40)}/README.md`,
+    );
+  });
+
+  it('applies one link rule to Markdown and HTML', () => {
+    const page = render({
+      path: 'docs/a.md',
+      markdown:
+        '<a href="tel:1">t</a> <a href="../b.md">b</a> [c](../c.md) <img src="p.png" srcset="https://evil.example/x 2x">',
+    });
+    const links = [...page.querySelectorAll('.markdown-body a')].map((a) =>
+      a.getAttribute('href'),
+    );
+    const base = `https://github.com/ana/rule/blob/${'b'.repeat(40)}`;
+    expect(links).toEqual([null, `${base}/b.md`, `${base}/c.md`]);
+    expect(page.querySelector('[srcset]')).toBeNull();
+  });
+});
+
+describe('real SpecsCore forms', () => {
+  it('reads a Requirements line and keeps deeper headings with their requirement', () => {
+    const f = parseFeature(
+      '# Feature: Todo\n\n#### REQ: title-required\n\nNeeded.\n\n##### Notes\n\nMore.\n\n### AC: item-validation\n\n**Requirements:** todo-item/manage#req:title-required, todo-item/manage#req:other\n\nRejected.',
+      new Map(),
+    );
+    expect(f.requirements[0].markdown).toContain('##### Notes');
+    expect(f.requirements[0].examples.map((c) => c.slug)).toEqual([
+      'item-validation',
+    ]);
+    expect([f.moreExamples, f.rest]).toEqual([[], '']);
+  });
+
+  it('reads a large generated file in one pass', () => {
+    const lines = [
+      ...Array(4000).fill(`# ${MARK}:implements feature/farm#req:build`),
+      ...Array(20000).fill('x = 1'),
+    ];
+    const started = performance.now();
+    const blocks = sourceBlocks(
+      new Map([['a.star', new TextEncoder().encode(lines.join('\n'))]]),
+      'farm',
+    ).get('req:build');
+    expect(blocks).toHaveLength(40);
+    expect(blocks?.[0].code).toBe(blocks?.[39].code);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

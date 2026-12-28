@@ -34,6 +34,13 @@ export function featureSlug(path: string): string {
   return /^spec\/features\/(.+)\/README\.md$/.exec(path)?.[1] ?? '';
 }
 
+/** The file on GitHub at the version being shown. */
+export function fileUrl(file: PublicFile): string {
+  const part = (value: string) =>
+    value.split('/').map(encodeURIComponent).join('/');
+  return `https://github.com/${file.owner}/${file.repo}/blob/${part(file.commit || file.ref || 'HEAD')}/${part(file.path)}`;
+}
+
 /** What a visitor can do with this file on GitHub.
  *  specscore:implements feature/public-rule-page#req:honest-actions */
 export function githubActions(
@@ -43,13 +50,25 @@ export function githubActions(
   op = '',
 ): GitHubAction[] {
   const repo = `https://github.com/${file.owner}/${file.repo}`;
+  // A question must keep pointing to the text it is about.
+  const link =
+    file.commit || file.ref
+      ? `${page}?ref=${encodeURIComponent(file.commit || file.ref || '')}`
+      : page;
   const issue = (kind: string) =>
-    `${repo}/issues/new?title=${encodeURIComponent(`${kind}: ${title}`)}&body=${encodeURIComponent(`\n\nAbout ${page}`)}`;
+    `${repo}/issues/new?title=${encodeURIComponent(`${kind}: ${title}`)}&body=${encodeURIComponent(`\n\nAbout ${link}`)}`;
   const path = file.path.split('/').map(encodeURIComponent).join('/');
-  const version = (file.ref ?? 'HEAD')
-    .split('/')
-    .map(encodeURIComponent)
-    .join('/');
+  const edit = file.ref
+    ? {
+        label: 'View on GitHub',
+        hint: 'Opens this version of the file. Edit it from a branch.',
+        href: fileUrl(file),
+      }
+    : {
+        label: 'Edit on GitHub',
+        hint: 'Opens the newest file. Use the pencil there to edit it.',
+        href: `${repo}/blob/HEAD/${path}`,
+      };
   const actions: GitHubAction[] = [
     {
       op: 'ask',
@@ -63,12 +82,7 @@ export function githubActions(
       hint: 'Opens a new issue on GitHub.',
       href: issue('Change'),
     },
-    {
-      op: 'edit',
-      label: 'Edit on GitHub',
-      hint: 'Opens the file. Use the pencil there to edit it.',
-      href: `${repo}/blob/${version}/${path}`,
-    },
+    { op: 'edit', ...edit },
   ];
   return actions.sort((a, b) => Number(b.op === op) - Number(a.op === op));
 }
@@ -140,8 +154,8 @@ export function githubActions(
             class="border-l-4 border-orange-400 pl-3"
             data-testid="no-linked-code"
           >
-            This repository could not be downloaded, so linked code is not
-            shown. The specification below is complete.
+            This repository could not be downloaded as a whole, so its linked
+            code and exact version are not shown.
           </p>
         }
         @if (f.problem) {
@@ -193,14 +207,9 @@ export function githubActions(
                     [base]="blobUrl()"
                   />
                 }
-                @if (
-                  file().commit &&
-                  !r.code.length &&
-                  !r.models.length &&
-                  !testsOf(r).length
-                ) {
+                @if (file().commit && !r.code.length) {
                   <p class="text-muted-color m-0">
-                    No code points to this requirement yet.
+                    No code points to this requirement.
                   </p>
                 }
               </div>
@@ -245,11 +254,7 @@ export function githubActions(
             >
           }
           ·
-          <a
-            class="underline"
-            target="_blank"
-            rel="noopener"
-            [href]="actions()[actions().length - 1].href"
+          <a class="underline" target="_blank" rel="noopener" [href]="address()"
             >GitHub</a
           >
         </p>
@@ -261,6 +266,7 @@ export function githubActions(
     `
       app-rule-page {
         display: block;
+        overflow-wrap: anywhere;
       }
       app-rule-page article > header h1 {
         font-size: 1.75rem;
@@ -271,8 +277,7 @@ export function githubActions(
         font-size: 1.375rem;
         line-height: 1.3;
       }
-      app-rule-page article h3,
-      app-rule-page article h4 {
+      app-rule-page article h3 {
         font-size: 1rem;
         line-height: 1.4;
       }
@@ -320,6 +325,7 @@ export class RulePage {
     'The same rule described a second time, so that a computer can prove statements about it. The proof is about this model. A separate comparison checks that the code agrees with it.';
   readonly testNote = 'Checks that run the code on chosen cases.';
   readonly name = readable;
+  readonly address = computed(() => fileUrl(this.file()));
 
   readonly repoUrl = computed(
     () => `https://github.com/${this.file().owner}/${this.file().repo}`,

@@ -18,17 +18,19 @@ export function resolveLink(
   place: MarkdownPlace,
   image = false,
 ): string {
-  if (href.startsWith('#')) return image ? '' : href;
-  const kind = image ? 'raw' : 'blob';
-  const base = `https://github.com/${place.owner}/${place.repo}/${kind}/${place.ref}/`;
+  // This host stands for the repository, so `../` can never climb out of it.
+  const root = 'https://repository.invalid';
   let url: URL;
   try {
-    url =
-      href.startsWith('/') && !href.startsWith('//')
-        ? new URL(base + href.slice(1))
-        : new URL(href, base + place.path);
+    url = new URL(
+      href.trim(),
+      `${root}/${place.path.split('/').map(encodeURIComponent).join('/')}`,
+    );
   } catch {
     return '';
+  }
+  if (url.origin === root) {
+    return `https://github.com/${place.owner}/${place.repo}/${image ? 'raw' : 'blob'}/${place.ref}${url.pathname}${url.search}${url.hash}`;
   }
   return ['http:', 'https:', ...(image ? [] : ['mailto:'])].includes(
     url.protocol,
@@ -38,19 +40,24 @@ export function resolveLink(
 }
 
 export function renderMarkdown(source: string, place: MarkdownPlace): string {
-  const marked = new Marked({
-    gfm: true,
-    async: false,
-    walkTokens: (token) => {
-      if (token.type === 'link') token.href = resolveLink(token.href, place);
-      if (token.type === 'image')
-        token.href = resolveLink(token.href, place, true);
-    },
-  });
-  // Badges and pictures in READMEs are often written as HTML.
-  return (marked.parse(source) as string).replace(
-    /(<img\s[^>]*?\bsrc=")([^"]*)(")/gi,
-    (_, before: string, src: string, after: string) =>
-      before + resolveLink(src, place, true) + after,
-  );
+  const html = new Marked({ gfm: true, async: false }).parse(source) as string;
+  // An inert document: nothing in it loads or runs. One rule covers links
+  // written as Markdown and as HTML.
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  const point = (element: Element, attribute: string, image: boolean) => {
+    const address = resolveLink(
+      element.getAttribute(attribute) ?? '',
+      place,
+      image,
+    );
+    if (address) element.setAttribute(attribute, address);
+    else element.removeAttribute(attribute);
+  };
+  for (const link of page.querySelectorAll('[href]'))
+    point(link, 'href', false);
+  for (const picture of page.querySelectorAll('[src]'))
+    point(picture, 'src', true);
+  for (const picture of page.querySelectorAll('[srcset]'))
+    picture.removeAttribute('srcset');
+  return page.body.innerHTML;
 }

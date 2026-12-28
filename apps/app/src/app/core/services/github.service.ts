@@ -27,6 +27,19 @@ export class GitHubService {
   private readonly publicRepos = inject(PublicRepoService);
   private readonly cache = new Map<string, CacheEntry>();
   private readonly dirCache = new Map<string, DirCacheEntry>();
+  private owner: string | null = null;
+
+  /** Private content belongs to the credential that read it. Forget it as
+   *  soon as another credential, or none, asks. */
+  private session(): string | null {
+    const credential = this.authService.githubCredential();
+    if (credential !== this.owner) {
+      this.cache.clear();
+      this.dirCache.clear();
+      this.owner = credential;
+    }
+    return credential;
+  }
 
   /**
    * Build request headers including the user's GitHub OAuth token when
@@ -38,12 +51,13 @@ export class GitHubService {
    */
   private buildHeaders(accept: string): Record<string, string> {
     const headers: Record<string, string> = { Accept: accept };
-    const token = this.authService.githubAccessToken();
+    const token = this.authService.githubCredential();
     if (token) headers['Authorization'] = `Bearer ${token}`;
     return headers;
   }
 
   fetchReadmeHtml(owner: string, repo: string, skipCache = false, ref?: string): Observable<string> {
+    this.session();
     // ref is part of the cache key so /readme@main and /readme@feature-x
     // don't collide. Undefined ref (default branch) keeps the existing key.
     const key = ref ? `${owner}/${repo}@${ref}` : `${owner}/${repo}`;
@@ -57,6 +71,7 @@ export class GitHubService {
   }
 
   private async fetchReadmeHtmlAsync(owner: string, repo: string, ref?: string): Promise<string> {
+    const session = this.session();
     // Append `?ref=...` per the GitHub Contents API contract when a ref is
     // pinned (REQ:ref-query-param). Absent ref → server resolves at the
     // repository's default branch (REQ:ref-defaults-to-head).
@@ -78,11 +93,12 @@ export class GitHubService {
 
     const cacheKey = ref ? `${owner}/${repo}@${ref}` : `${owner}/${repo}`;
     const html = this.rewriteRelativeImageUrls(await response.text(), owner, repo);
-    this.cache.set(cacheKey, { html, timestamp: Date.now() });
+    if (session === this.session()) this.cache.set(cacheKey, { html, timestamp: Date.now() });
     return html;
   }
 
   fetchDirectoryContents(owner: string, repo: string, path: string, ref?: string): Observable<GitHubDirectoryEntry[]> {
+    this.session();
     const key = `dir:${owner}/${repo}/${path}@${ref ?? ''}`;
     const entry = this.dirCache.get(key);
     if (entry && Date.now() - entry.timestamp < CACHE_TTL) {
@@ -92,6 +108,7 @@ export class GitHubService {
   }
 
   fetchFileHtml(owner: string, repo: string, path: string, skipCache = false, ref?: string): Observable<string> {
+    this.session();
     const key = `file:${owner}/${repo}/${path}@${ref ?? ''}`;
     if (!skipCache) {
       const entry = this.cache.get(key);
@@ -103,6 +120,7 @@ export class GitHubService {
   }
 
   private async fetchFileHtmlAsync(owner: string, repo: string, path: string, ref?: string): Promise<string> {
+    const session = this.session();
     const refQuery = ref ? `?ref=${encodeURIComponent(ref)}` : '';
     const response = await fetch(
       `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}${refQuery}`,
@@ -120,7 +138,7 @@ export class GitHubService {
     }
 
     const html = this.rewriteRelativeImageUrls(await response.text(), owner, repo);
-    this.cache.set(`file:${owner}/${repo}/${path}@${ref ?? ''}`, { html, timestamp: Date.now() });
+    if (session === this.session()) this.cache.set(`file:${owner}/${repo}/${path}@${ref ?? ''}`, { html, timestamp: Date.now() });
     return html;
   }
 
@@ -147,6 +165,7 @@ export class GitHubService {
   }
 
   private async fetchDirectoryContentsAsync(owner: string, repo: string, path: string, ref?: string): Promise<GitHubDirectoryEntry[]> {
+    const session = this.session();
     // The page has usually downloaded the public archive already. Reading it
     // keeps signed-out visitors clear of GitHub's API limit.
     const archive = await this.publicRepos.load(owner, repo, ref).catch(() => null);
@@ -179,7 +198,7 @@ export class GitHubService {
       .sort((a, b) => a.name.localeCompare(b.name));
 
     const key = `dir:${owner}/${repo}/${path}@${ref ?? ''}`;
-    this.dirCache.set(key, { entries, timestamp: Date.now() });
+    if (session === this.session()) this.dirCache.set(key, { entries, timestamp: Date.now() });
     return entries;
   }
 

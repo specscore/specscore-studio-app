@@ -69,6 +69,11 @@ export class AuthService implements OnDestroy {
 
   readonly user = toSignal(this.user$, { initialValue: null });
   readonly isAuthenticated = computed(() => this.user() !== null);
+  /**
+   * Token to read private repositories with. Null for a visitor who signed in
+   * another way, or whose token is gone after a browser restart.
+   */
+  readonly githubCredential = computed(() => (this.isAuthenticated() ? this.githubAccessToken() : null));
 
   async signInWithGitHub(): Promise<void> {
     const result = await signInWithPopup(this.auth, new GithubAuthProvider());

@@ -9,6 +9,9 @@
     "html_handling": "none",
     "not_found_handling": "none"
   },
+  "ratelimits": [
+    { "name": "ARCHIVE_RATE", "namespace_id": "8791", "simple": { "limit": 60, "period": 60 } }
+  ],
   "routes": [
     { "pattern": "specscore.studio/app", "zone_name": "specscore.studio" },
     { "pattern": "specscore.studio/app/*", "zone_name": "specscore.studio" }

@@ -51,7 +51,7 @@ describe('GitHubService outbound URL (REQ:no-host-templating-in-fetch audit)', (
     // structure, so header content is irrelevant here.
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: { githubAccessToken: () => null } },
+        { provide: AuthService, useValue: { githubCredential: () => null } },
       ],
     });
     service = TestBed.inject(GitHubService);

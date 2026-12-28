@@ -23,29 +23,37 @@ A player opens a shared game rule and wants to know how it works. GitHub shows i
 
 #### REQ: public-without-sign-in
 
-For a repository on `github.com`, try to read it as public first, whether or not the visitor is signed in. Ask for a sign-in only when GitHub reports that the repository or version cannot be found publicly, and say that it may be private, misspelled or missing. A signed-in visitor then continues with the private path in [Project page](../project-page/README.md).
+For a repository on `github.com`, try to read it as public first, whether or not the visitor is signed in. Ask for a sign-in only when GitHub reports that the repository or version cannot be found publicly, and say that it may be private, misspelled or missing. A visitor signed in with GitHub then continues with the private path in [Project page](../project-page/README.md). An account without a GitHub credential is asked to connect one.
+
+#### REQ: private-stays-private
+
+Private content belongs to the GitHub credential that read it. Remove it from the page, the sidebar and memory when that credential changes or ends, and ignore answers that arrive later.
+
+#### REQ: github-only
+
+Read only `github.com`. For another allowed forge, say so and link to the project there. Never show the GitHub project with the same name.
 
 #### REQ: archive-route
 
-`GET /app/api/archive/{owner}/{repo}?ref={ref}` returns one compressed archive of a public GitHub repository. The Worker builds the address from a fixed GitHub host and validated parts. It accepts only same-origin requests, sends no visitor headers or cookies to GitHub, refuses archives over 10 MB and stores nothing. It never runs or unpacks the contents.
+`GET /app/api/archive/{owner}/{repo}?ref={ref}` returns one compressed archive of a public GitHub repository. The Worker builds the address from a fixed GitHub host and validated parts. It accepts only requests that the browser marks as same-origin, allows 60 a minute for each address, sends no visitor headers or cookies to GitHub, refuses archives over 10 MB, gives up after 20 seconds and stores nothing. It never runs or unpacks the contents.
 
 #### REQ: archive-reading
 
-The browser unpacks the archive in memory. Stop at 60 MB unpacked or 20,000 entries. Keep regular files up to 256 KB. Ignore links and any path that is absolute or contains `..`. The exact commit comes from the archive itself. Requests for the same repository and version share one download.
+The browser unpacks the archive in memory. Stop at 60 MB unpacked or 20,000 entries. Refuse an archive that is damaged or cut short. Keep regular text files up to 256 KB. Ignore links and any path that is absolute or contains `..`. Keep at most four recent archives in memory, for five minutes. The exact commit comes from the archive itself. Requests for the same repository and version share one download.
 
 #### REQ: large-repositories
 
-When the archive is too large or unavailable, show the requested Markdown file alone from GitHub's public file address and say that linked code could not be loaded.
+When the archive is too large or unavailable, show the requested file alone, up to 1 MB, from GitHub's public file address. Say that linked code and the exact version are not shown.
 
 ### The page
 
 #### REQ: linked-sources
 
-On `spec/features/{slug}`, show each `REQ` with the blocks whose comments point to it: `specscore:implements` as code, `specscore:formalizes` as the formal model and `specscore:verifies` as tests. A block runs from its comment to the next SpecsCore comment in that file. Show its file, lines and a link to those lines on GitHub at the shown commit. Shorten long blocks, with a control to show the rest. Say when a requirement has no linked code.
+On `spec/features/{slug}`, show each `REQ` with the blocks whose comments point to it: `specscore:implements` as code, `specscore:formalizes` as the formal model and `specscore:verifies` as tests. A block runs from its comment to the next SpecsCore comment in that file. Show its file, lines and a link to those lines on GitHub at the shown commit. Shorten long blocks, with a control to show the rest. Show at most 40 blocks for one requirement. Say when a requirement has no linked code, even if it has a model or tests.
 
 #### REQ: examples-with-requirement
 
-Show an acceptance criterion under the requirement it verifies. Use its `(verifies REQ:…)` list, or the same name when it has none. List the others under *More examples*.
+Show an acceptance criterion under the requirement it verifies. Use its `(verifies REQ:…)` list or its **Requirements:** line, or the same name when it has neither. List the others under *More examples*.
 
 #### REQ: explain-in-place
 
@@ -53,15 +61,15 @@ Explain in one sentence what code, a formal model and tests are for, the first t
 
 #### REQ: exact-version
 
-Honour `?ref` on every public page. Show the exact commit and link to it. Links to files use that commit.
+Honour `?ref` on every public page and keep it in sidebar links. Show the exact commit and link to it. Links to files use that commit. Refuse a version name that Git does not allow.
 
 #### REQ: honest-actions
 
-*Ask* and *Request change* open a new GitHub issue with a title and a link to this page filled in. *Edit* opens the file on GitHub. A link with `?op=` shows that action first. The Studio link row inside a specification is not repeated in the page.
+*Ask* and *Request change* open a new GitHub issue with a title and a link to this page at the shown commit. *Edit* opens the newest file on GitHub. A page fixed to a version offers *View on GitHub* instead. A link with `?op=` shows that action first. The Studio link row inside a specification is not repeated in the page.
 
 #### REQ: untrusted-text
 
-Treat everything from a repository as untrusted. Rendered Markdown passes through Angular's sanitizer. Code is shown as text. Links keep only `http`, `https` and `mailto`.
+Treat everything from a repository as untrusted. Rendered Markdown passes through Angular's sanitizer. Code is shown as text. One rule covers links written as Markdown and as HTML. They keep only `http`, `https` and `mailto`, and relative links stay inside the repository at the shown commit.
 
 #### REQ: small-screens
 
@@ -87,6 +95,20 @@ Scenario: a repository cannot be read publicly
 **Given** a visitor who is not signed in
 **When** they open a private or missing repository
 **Then** the page says it may be private, misspelled or missing and offers a sign-in
+
+### AC: account-switch (verifies REQ:private-stays-private)
+
+Scenario: another person signs in on the same tab
+**Given** a private page opened by one visitor
+**When** they sign out, or another visitor signs in, before or after a slow answer arrives
+**Then** none of the first visitor's content is shown
+
+### AC: other-forge (verifies REQ:github-only)
+
+Scenario: a GitLab project has the same name as a GitHub one
+**Given** a `gitlab.com` address
+**When** it opens
+**Then** the page links to GitLab and requests nothing from GitHub
 
 ### AC: pinned (verifies REQ:exact-version)
 

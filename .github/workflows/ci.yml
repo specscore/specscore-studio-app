@@ -33,3 +33,11 @@ jobs:
 
       - name: Build production bundle
         run: pnpm exec nx build app --configuration=production
+
+      - name: Browser tests
+        env:
+          BASE_URL: http://127.0.0.1:4200
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          node worker/serve.mjs 4200 &
+          pnpm exec playwright test --config apps/app-e2e/playwright.config.ts

@@ -9,7 +9,7 @@ const SHORT = 14;
   standalone: true,
   template: `
     <section class="min-w-0">
-      <h4 class="text-base font-semibold m-0">{{ label() }}</h4>
+      <h3 class="text-base font-semibold m-0">{{ label() }}</h3>
       @if (note()) {
         <p class="text-sm text-muted-color mt-1 mb-0">{{ note() }}</p>
       }
@@ -32,6 +32,10 @@ const SHORT = 14;
           <pre
             class="rule-code"
             tabindex="0"
+            role="region"
+            [attr.aria-label]="
+              label() + ' in ' + block.path + ', line ' + block.from
+            "
           ><code>{{ shown(block) }}</code></pre>
           @if (length(block) > short) {
             <button

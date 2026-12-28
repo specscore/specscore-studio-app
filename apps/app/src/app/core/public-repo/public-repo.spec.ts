@@ -1,6 +1,7 @@
 // specscore:verifies feature/public-rule-page#ac:archive-guards
 import { gunzip, readTar } from './tar';
 import { PublicRepoError, PublicRepoService } from './public-repo.service';
+import { validRef } from './version';
 import { vi } from 'vitest';
 
 const COMMIT = 'a'.repeat(40);
@@ -12,6 +13,7 @@ interface Entry {
   type?: string;
   prefix?: string;
   size?: string;
+  checksum?: string;
 }
 
 /** A tar archive as GitHub writes it. */
@@ -20,13 +22,26 @@ export function tar(
   commit: string | null = COMMIT,
 ): Uint8Array {
   const blocks: Uint8Array[] = [];
-  const add = ({ name, body = '', type = '0', prefix = '', size }: Entry) => {
+  const add = ({
+    name,
+    body = '',
+    type = '0',
+    prefix = '',
+    size,
+    checksum,
+  }: Entry) => {
     const header = new Uint8Array(512);
     const data = encode(body);
     header.set(encode(name), 0);
     header.set(encode(size ?? data.length.toString(8).padStart(11, '0')), 124);
     header.set(encode(type), 156);
     header.set(encode(prefix), 345);
+    header.fill(32, 148, 156);
+    const sum = header.reduce((total, byte) => total + byte, 0);
+    header.set(
+      encode(checksum ?? `${sum.toString(8).padStart(6, '0')}\0 `),
+      148,
+    );
     const padded = new Uint8Array(Math.ceil(data.length / 512) * 512);
     padded.set(data);
     blocks.push(header, padded);
@@ -102,12 +117,20 @@ describe('readTar', () => {
   });
 
   it('refuses broken, endless and unidentified archives', () => {
-    expect(() => readTar(tar([{ name: 'r/a', size: '77777777777' }]))).toThrow(
+    const one = { name: 'r/a', body: 'x' };
+    for (const size of ['77777777777', 'zzz', '12x'])
+      expect(() => readTar(tar([{ ...one, size }])), size).toThrow('broken');
+    expect(() => readTar(tar([{ ...one, checksum: '0000001\0' }]))).toThrow(
       'broken',
     );
-    expect(() => readTar(tar([{ name: 'r/a', size: 'zzz' }]))).toThrow(
-      'broken',
-    );
+    for (const body of ['junk', '9 a=b\n', '12 size=99\n'.replace('12', '11')])
+      expect(
+        () => readTar(tar([{ name: 'x', type: 'x', body }, one])),
+        body,
+      ).toThrow('broken');
+    const cut = tar([one, { name: 'r/b', body: 'y'.repeat(600) }]);
+    for (const end of [cut.length - 1024, cut.length - 1536])
+      expect(() => readTar(cut.subarray(0, end))).toThrow('broken');
     expect(() =>
       readTar(tar([{ name: 'r/a' }, { name: 'r/b' }]), {
         unpacked: 1,
@@ -115,7 +138,26 @@ describe('readTar', () => {
         file: 1,
       }),
     ).toThrow('too many');
-    expect(() => readTar(tar([{ name: 'r/a' }], null))).toThrow('no commit');
+    expect(() => readTar(tar([one], null))).toThrow('no commit');
+  });
+
+  it('remembers large files, drops binary ones and copies the rest', () => {
+    const data = tar([
+      { name: 'r/large.md', body: 'x'.repeat(11) },
+      { name: 'r/image.png', body: 'a\0b' },
+      { name: '../up.md', body: 'x' },
+      { name: 'r/ok.md', body: 'ok' },
+    ]);
+    const { files, skipped } = readTar(data, {
+      unpacked: 9999,
+      entries: 99,
+      file: 10,
+    });
+    expect([[...files.keys()], [...skipped]]).toEqual([
+      ['ok.md'],
+      ['large.md'],
+    ]);
+    expect(files.get('ok.md')?.buffer.byteLength).toBe(2);
   });
 });
 
@@ -177,7 +219,7 @@ describe('PublicRepoService', () => {
     });
     answers.mockResolvedValueOnce(new Response('not gzip'));
     await expect(service.load('ana', 'rule')).rejects.toMatchObject({
-      code: 'too_large',
+      code: 'unavailable',
     });
     expect(answers).toHaveBeenCalledTimes(5);
   });
@@ -201,6 +243,40 @@ describe('PublicRepoService', () => {
     answers.mockRejectedValueOnce(new Error('offline'));
     await expect(service.loadFile('ana', 'rule', 'x')).rejects.toMatchObject({
       code: 'unavailable',
+    });
+  });
+
+  it('refuses impossible versions before any request', async () => {
+    for (const ref of ['.', '..', 'a..b', 'a.lock', '', 'a b']) {
+      expect(validRef(ref), ref).toBe(false);
+      await expect(service.load('ana', 'rule', ref)).rejects.toMatchObject({
+        code: 'invalid',
+      });
+      await expect(
+        service.loadFile('ana', 'rule', 'x', ref),
+      ).rejects.toMatchObject({ code: 'invalid' });
+    }
+    expect(
+      validRef('feature/x') && validRef('v1.2.0') && validRef(COMMIT),
+    ).toBe(true);
+    expect(answers).not.toHaveBeenCalled();
+  });
+
+  it('keeps only the newest archives', async () => {
+    const zipped = await zip(tar([{ name: 'r/README.md', body: '# Hi' }]));
+    answers.mockImplementation(async () => new Response(zipped));
+    for (const ref of ['a', 'b', 'c', 'd', 'e'])
+      await service.load('ana', 'rule', ref);
+    await service.load('ana', 'rule', 'e');
+    expect(answers).toHaveBeenCalledTimes(5);
+    await service.load('ana', 'rule', 'a');
+    expect(answers).toHaveBeenCalledTimes(6);
+  });
+
+  it('stops reading a file that is too large', async () => {
+    answers.mockResolvedValueOnce(new Response('x'.repeat(1024 * 1024 + 1)));
+    await expect(service.loadFile('ana', 'rule', 'x')).rejects.toMatchObject({
+      code: 'too_large',
     });
   });
 });

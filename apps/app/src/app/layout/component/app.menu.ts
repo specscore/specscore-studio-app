@@ -1,15 +1,21 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, effect, inject, signal, untracked, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AppMenuitem } from './app.menuitem';
 import { GitHubDirectoryEntry, GitHubService } from '@/app/core/services/github.service';
 import { LayoutService } from '@/app/layout/service/layout.service';
+import { AuthService } from '@/app/core/services/auth.service';
 import {
     PathCoordinates,
     UrlSchemeCoordinatesService,
 } from '@/app/core/routing/url-scheme.guard';
 import { filter } from 'rxjs/operators';
+
+/** Keep the version of the page in every link of the sidebar. */
+function versionParams(coords: PathCoordinates): { ref: string } | undefined {
+    return coords.ref ? { ref: coords.ref } : undefined;
+}
 
 @Component({
     selector: 'app-menu',
@@ -30,6 +36,7 @@ export class AppMenu implements OnInit {
     private readonly githubService = inject(GitHubService);
     private readonly layoutService = inject(LayoutService);
     private readonly urlScheme = inject(UrlSchemeCoordinatesService);
+    private readonly authService = inject(AuthService);
 
     readonly model = signal<MenuItem[]>([]);
 
@@ -44,6 +51,26 @@ export class AppMenu implements OnInit {
     private specChildrenCache = new Map<string, GitHubDirectoryEntry[]>();
     private loadingPaths = new Set<string>();
     private lastProjectKey: string | null = null;
+    /** Answers from before the last reset belong to another project, version
+     *  or visitor, and are dropped. */
+    private epoch = 0;
+
+    constructor() {
+        // Private folders become visible, or must disappear, with the sign-in.
+        effect(() => {
+            this.authService.githubCredential();
+            untracked(() => {
+                this.resetChildren();
+                this.updateMenu();
+            });
+        });
+    }
+
+    private resetChildren() {
+        this.epoch++;
+        this.specChildrenCache.clear();
+        this.loadingPaths.clear();
+    }
 
     ngOnInit() {
         this.updateMenu();
@@ -120,8 +147,7 @@ export class AppMenu implements OnInit {
 
         if (projectKey !== this.lastProjectKey) {
             this.lastProjectKey = projectKey;
-            this.specChildrenCache.clear();
-            this.loadingPaths.clear();
+            this.resetChildren();
         }
 
         const specTypes = [
@@ -142,6 +168,7 @@ export class AppMenu implements OnInit {
                 // Navigating here loads the directory's README in ProjectPage; the
                 // #page= hash highlights which spec view is active in the left nav.
                 routerLink: [routerLink],
+                queryParams: versionParams(coords),
                 fragment,
                 // path string uses the repo's actual directory path (with leading /)
                 // so AppMenuitem's fullPath cascade matches activePath = `/${coords.path}`
@@ -180,7 +207,7 @@ export class AppMenu implements OnInit {
             {
                 label: 'Project',
                 items: [
-                    { label: 'Overview', icon: 'pi pi-fw pi-home', routerLink: [projectRoot] },
+                    { label: 'Overview', icon: 'pi pi-fw pi-home', routerLink: [projectRoot], queryParams: versionParams(coords) },
                 ],
             },
             {
@@ -213,6 +240,7 @@ export class AppMenu implements OnInit {
                 label: entry.name,
                 icon: 'pi pi-fw pi-folder',
                 routerLink: [routerLink],
+                queryParams: versionParams(coords),
                 fragment,
                 // Repo-path scheme matching top-level (`/${specPath}`) so the
                 // fullPath cascade and activePath comparisons line up across
@@ -283,9 +311,17 @@ export class AppMenu implements OnInit {
     private loadChildren(dirPath: string, coords: PathCoordinates) {
         if (this.specChildrenCache.has(dirPath) || this.loadingPaths.has(dirPath)) return;
 
+        // Only GitHub can be read today. The same names on another forge are
+        // another project.
+        if (coords.git_host !== 'github.com') {
+            this.specChildrenCache.set(dirPath, []);
+            return;
+        }
         this.loadingPaths.add(dirPath);
+        const epoch = this.epoch;
         this.githubService.fetchDirectoryContents(coords.org, coords.repo, dirPath, coords.ref).subscribe({
             next: (entries) => {
+                if (epoch !== this.epoch) return;
                 this.loadingPaths.delete(dirPath);
                 this.specChildrenCache.set(dirPath, entries);
                 // updateMenu re-runs syncActivePath, so the activePath
@@ -294,6 +330,7 @@ export class AppMenu implements OnInit {
                 this.updateMenu();
             },
             error: () => {
+                if (epoch !== this.epoch) return;
                 this.loadingPaths.delete(dirPath);
                 this.specChildrenCache.set(dirPath, []);
             },

@@ -97,6 +97,9 @@ export function sections(markdown: string): Section[] {
   }));
 }
 
+/** Generated files could point to one requirement thousands of times. */
+const MOST_BLOCKS = 40;
+
 /** Every block that points to this feature, keyed `req:slug` or `ac:slug`. */
 export function sourceBlocks(
   files: ReadonlyMap<string, Uint8Array>,
@@ -105,31 +108,45 @@ export function sourceBlocks(
   const blocks = new Map<string, SourceBlock[]>();
   const decoder = new TextDecoder();
   for (const [path, bytes] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const language = LANGUAGES[path.split('.').pop() ?? ''];
-    if (!language || !path.includes('.')) continue;
+    const language = path.includes('.')
+      ? LANGUAGES[path.split('.').pop() ?? '']
+      : undefined;
+    if (!language) continue;
     const content = decoder.decode(bytes);
     if (!content.includes('specscore:')) continue;
     const lines = content.replace(/\r\n/g, '\n').split('\n');
     const marks = lines.map((line) => REFERENCE.exec(line));
-    for (let i = 0; i < lines.length; i++) {
-      const mark = marks[i];
-      if (!mark || mark[2] !== feature) continue;
-      // Neighbouring comments describe the same block.
-      let body = i + 1;
+    for (let i = 0; i < lines.length;) {
+      if (!marks[i]) {
+        i++;
+        continue;
+      }
+      // Neighbouring comments describe the same block. Each line is read once.
+      let body = i;
       while (body < lines.length && marks[body]) body++;
-      let end = body;
-      while (end < lines.length && !marks[end]) end++;
+      let next = body;
+      while (next < lines.length && !marks[next]) next++;
+      let end = next;
       while (end > body && lines[end - 1].trim() === '') end--;
-      const key = `${mark[3]}:${mark[4]}`;
-      const block: SourceBlock = {
-        kind: mark[1] as SourceKind,
-        path,
-        language,
-        from: i + 1,
-        to: end,
-        code: lines.slice(body, end).join('\n'),
-      };
-      blocks.set(key, [...(blocks.get(key) ?? []), block]);
+      let code: string | undefined;
+      for (let line = i; line < body; line++) {
+        const mark = marks[line];
+        if (mark?.[2] !== feature) continue;
+        const key = `${mark[3]}:${mark[4]}`;
+        const list = blocks.get(key) ?? [];
+        if (!list.length) blocks.set(key, list);
+        if (list.length >= MOST_BLOCKS) continue;
+        code ??= lines.slice(body, end).join('\n');
+        list.push({
+          kind: mark[1] as SourceKind,
+          path,
+          language,
+          from: line + 1,
+          to: end,
+          code,
+        });
+      }
+      i = next;
     }
   }
   return blocks;
@@ -148,18 +165,31 @@ export function parseFeature(
   const rest: string[] = [];
   let summary = '';
   let problem = '';
+  // The requirement or example that deeper headings still belong to.
+  let open: { level: number; part: { markdown: string } } | undefined;
   for (const { level, title, body } of all) {
     if (level < 2) continue;
+    if (open && level > open.level) {
+      open.part.markdown += `\n\n${'#'.repeat(level)} ${title}\n\n${body}`;
+      continue;
+    }
+    open = undefined;
     const req = /^REQ:\s*([a-z0-9-]+)/.exec(title);
     const ac = /^AC:\s*([a-z0-9-]+)(.*)$/.exec(title);
-    if (req) requirements.push({ slug: req[1], markdown: body });
-    else if (ac)
-      criteria.push({
-        slug: ac[1],
-        markdown: body,
-        verifies: [...ac[2].matchAll(/REQ:([a-z0-9-]+)/g)].map((m) => m[1]),
-      });
-    else if (title === 'Summary') summary = body;
+    if (req) {
+      const part = { slug: req[1], markdown: body };
+      requirements.push(part);
+      open = { level, part };
+    } else if (ac) {
+      // Both documented forms: in the heading, or a Requirements line.
+      const line = /^\*\*Requirements:\*\*(.*)$/m.exec(body)?.[1] ?? '';
+      const verifies = [
+        ...`${ac[2]} ${line}`.matchAll(/(?:REQ:|#req:)([a-z0-9-]+)/g),
+      ].map((m) => m[1]);
+      const part = { slug: ac[1], markdown: body, verifies };
+      criteria.push(part);
+      open = { level, part };
+    } else if (title === 'Summary') summary = body;
     else if (title === 'Problem') problem = body;
     // Containers such as Behavior carry no text of their own.
     else if (body)
@@ -170,36 +200,32 @@ export function parseFeature(
   const of = (key: string, kind: SourceKind) =>
     (blocks.get(key) ?? []).filter((b) => b.kind === kind);
   const known = new Set(requirements.map((r) => r.slug));
-  const placed = new Set<string>();
-  const criterion = (c: (typeof criteria)[number]): Criterion => {
-    placed.add(c.slug);
-    return {
-      slug: c.slug,
-      markdown: c.markdown,
-      tests: of(`ac:${c.slug}`, 'verifies'),
-    };
-  };
-  // An example that covers several requirements appears under the first.
-  const home = (c: (typeof criteria)[number]) =>
-    c.verifies.length
-      ? c.verifies.find((v) => known.has(v))
-      : known.has(c.slug)
-        ? c.slug
+  const examples = new Map<string, Criterion[]>();
+  const moreExamples: Criterion[] = [];
+  for (const { slug, markdown: text, verifies } of criteria) {
+    // An example that covers several requirements appears under the first.
+    const home = verifies.length
+      ? verifies.find((v) => known.has(v))
+      : known.has(slug)
+        ? slug
         : undefined;
-  const joined = requirements.map((r): Requirement => ({
-    ...r,
-    code: of(`req:${r.slug}`, 'implements'),
-    models: of(`req:${r.slug}`, 'formalizes'),
-    tests: of(`req:${r.slug}`, 'verifies'),
-    examples: criteria.filter((c) => home(c) === r.slug).map(criterion),
-  }));
+    const list = home === undefined ? moreExamples : (examples.get(home) ?? []);
+    if (home !== undefined && !list.length) examples.set(home, list);
+    list.push({ slug, markdown: text, tests: of(`ac:${slug}`, 'verifies') });
+  }
   return {
     title: (top?.title ?? '').replace(/^Feature:\s*/, ''),
     status,
     summary,
     problem,
-    requirements: joined,
-    moreExamples: criteria.filter((c) => !placed.has(c.slug)).map(criterion),
+    requirements: requirements.map((r) => ({
+      ...r,
+      code: of(`req:${r.slug}`, 'implements'),
+      models: of(`req:${r.slug}`, 'formalizes'),
+      tests: of(`req:${r.slug}`, 'verifies'),
+      examples: examples.get(r.slug) ?? [],
+    })),
+    moreExamples,
     rest: rest
       .filter((part) => !/\n\nNone at this time\.$/.test(part.trimEnd()))
       .join('\n\n'),
