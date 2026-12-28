@@ -195,10 +195,14 @@ export function parseFeature(
       const plain = line.replace(
         /(REQ:)?\[([^\]]*)\]\(([^)]*)\)/g,
         (_, prefix = '', label: string, target: string) => {
-          const place = target.replace(/^(?:\.\/)?README\.md(?=#)/, '');
+          const place = target
+            .replace(/^\s*<?|>?\s*$/g, '')
+            .replace(/^(?:\.\/)?README\.md(?=#)/, '')
+            // GitHub's own anchor for the heading `REQ: name`.
+            .replace(/^#req-/, '#req:');
           if (place.includes('#req:')) return ` ${place} `;
           const name = prefix + label.replaceAll('`', '');
-          if (!name.includes('REQ:')) return ' ';
+          if (!/req:/i.test(name)) return ' ';
           return place.startsWith('#') ? ` ${name} ` : ' another/#req:feature ';
         },
       );
