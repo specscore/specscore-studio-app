@@ -337,6 +337,7 @@ describe('real SpecsCore forms', () => {
     const f = parseFeature(
       '# Feature: Todo\n\n#### REQ: title-required\n\nNeeded.\n\n##### Notes\n\nMore.\n\n### AC: item-validation\n\n**Requirements:** todo-item/manage#req:title-required, todo-item/manage#req:other\n\nRejected.',
       new Map(),
+      'todo-item/manage',
     );
     expect(f.requirements[0].markdown).toContain('##### Notes');
     expect(f.requirements[0].examples.map((c) => c.slug)).toEqual([
@@ -358,5 +359,38 @@ describe('real SpecsCore forms', () => {
     expect(blocks).toHaveLength(40);
     expect(blocks?.[0].code).toBe(blocks?.[39].code);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('never lets tests hide the code', () => {
+    const files = new Map([
+      [
+        'a_test.go',
+        new TextEncoder().encode(
+          `// ${MARK}:verifies feature/farm#req:build\nx\n`.repeat(50),
+        ),
+      ],
+      [
+        'z.star',
+        new TextEncoder().encode(
+          `# ${MARK}:implements feature/farm#req:build\nrule = 1\n`,
+        ),
+      ],
+    ]);
+    const kinds = sourceBlocks(files, 'farm')
+      .get('req:build')
+      ?.map((b) => b.kind);
+    expect(kinds).toHaveLength(41);
+    expect(kinds).toContain('implements');
+  });
+
+  it('leaves examples of other features outside', () => {
+    const text = (path: string) =>
+      `# Feature: F\n\n#### REQ: example\n\nA.\n\n### AC: case\n\n**Requirements:** ${path}#req:example\n\nB.`;
+    const placed = (path: string) =>
+      parseFeature(text(path), new Map(), 'farm').requirements[0].examples
+        .length;
+    expect(
+      ['farm', 'feature/farm', '', 'parent', 'parent/farm'].map(placed),
+    ).toEqual([1, 1, 1, 0, 0]);
   });
 });

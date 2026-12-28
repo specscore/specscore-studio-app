@@ -37,6 +37,7 @@ export class PublicRepoService {
     ref?: string,
     fresh = false,
   ): Promise<RepoArchive> {
+    this.forget();
     const key = `${owner}/${repo}@${ref ?? ''}`;
     const known = this.loads.get(key);
     if (known && !fresh && Date.now() - known.at < TTL) return known.archive;
@@ -68,8 +69,9 @@ export class PublicRepoService {
     let count = done.length;
     let bytes = done.reduce((sum, [, load]) => sum + (load.bytes ?? 0), 0);
     for (const [key, load] of done) {
-      const fits = count <= KEPT_ARCHIVES && bytes <= KEPT_BYTES;
-      if (count === 1 || (fits && Date.now() - load.at < TTL)) continue;
+      const fits =
+        count <= KEPT_ARCHIVES && (bytes <= KEPT_BYTES || count === 1);
+      if (fits && Date.now() - load.at < TTL) continue;
       this.loads.delete(key);
       count--;
       bytes -= load.bytes ?? 0;

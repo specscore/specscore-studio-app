@@ -99,7 +99,8 @@ export function sections(markdown: string): Section[] {
   }));
 }
 
-/** Generated files could point to one requirement thousands of times. */
+/** Generated files could point to one requirement thousands of times. The
+ *  limit is for each kind, so that tests can never hide the code. */
 const MOST_BLOCKS = 40;
 
 /** Every block that points to this feature, keyed `req:slug` or `ac:slug`. */
@@ -137,7 +138,11 @@ export function sourceBlocks(
         const key = `${mark[3]}:${mark[4]}`;
         const list = blocks.get(key) ?? [];
         if (!list.length) blocks.set(key, list);
-        if (list.length >= MOST_BLOCKS) continue;
+        if (
+          list.length >= MOST_BLOCKS &&
+          list.filter((block) => block.kind === mark[1]).length >= MOST_BLOCKS
+        )
+          continue;
         code ??= lines.slice(body, end).join('\n');
         list.push({
           kind: mark[1] as SourceKind,
@@ -155,9 +160,11 @@ export function sourceBlocks(
   return blocks;
 }
 
+/** `feature` is the slug that references in this file may name. */
 export function parseFeature(
   markdown: string,
   blocks: ReadonlyMap<string, readonly SourceBlock[]>,
+  feature = '',
 ): FeatureDocument {
   const all = sections(markdown.replace(/^---\n[\s\S]*?\n---\n/, ''));
   const top = all.find((s) => s.level === 1);
@@ -187,8 +194,21 @@ export function parseFeature(
       // Both documented forms: in the heading, or a Requirements line.
       const line = /^\*\*Requirements:\*\*(.*)$/m.exec(body)?.[1] ?? '';
       const verifies = [
-        ...`${ac[2]} ${line}`.matchAll(/(?:REQ:|#req:)([a-z0-9-]+)/g),
-      ].map((m) => m[1]);
+        ...[...ac[2].matchAll(/REQ:([a-z0-9-]+)/g)].map((m) => m[1]),
+        // Another feature may have a requirement with the same name. Such an
+        // example is known to belong elsewhere, so it keeps an empty name.
+        ...[...line.matchAll(/([a-z0-9/-]*)#req:([a-z0-9-]+)/g)].map(
+          ([, path, slug]) =>
+            [
+              '',
+              feature,
+              `feature/${feature}`,
+              `spec/features/${feature}`,
+            ].includes(path)
+              ? slug
+              : '',
+        ),
+      ];
       const part = { slug: ac[1], markdown: body, verifies };
       criteria.push(part);
       open = { level, part };

@@ -141,7 +141,13 @@ function asMarkdown(path: string, text: string): string {
               {{ displayPath() || 'README' }}
             </p>
             <p class="text-muted-color m-0">
-              No README.md found at this location.
+              @if (needsAccount()) {
+                Your GitHub account cannot open this, or it does not exist.
+                Studio asks GitHub only for your public profile, so a private
+                repository can stay hidden.
+              } @else {
+                Nothing was found at this location.
+              }
             </p>
           </div>
         </div>
@@ -227,7 +233,7 @@ export class ProjectPage implements OnDestroy {
   private path = '';
   private ref: string | undefined;
   /** Set once GitHub reports that the content is not public. */
-  private readonly needsAccount = signal(false);
+  readonly needsAccount = signal(false);
   /** Cache key for the most-recent successful coordinate apply, so the
    *  reactive effect can skip re-fetching when only ?op/#page changed
    *  (same underlying content). */
@@ -308,7 +314,16 @@ export class ProjectPage implements OnDestroy {
       this.repo = coords.repo;
       this.path = coords.path;
       this.displayPath.set(coords.path);
-      this.ref = coords.ref ?? this.inferAndPersistRef();
+      this.ref = coords.ref;
+      if (!this.ref) {
+        const inferred = this.inferAndPersistRef();
+        if (inferred) {
+          // The sidebar reads the same coordinates, so it keeps the version.
+          this.lastLoadKey = null;
+          this.urlScheme.set({ ...coords, ref: inferred });
+          return;
+        }
+      }
       this.needsAccount.set(false);
       this.signInError.set('');
       this.readmeHtml.set('');
@@ -443,14 +458,23 @@ export class ProjectPage implements OnDestroy {
         return;
       }
       const bytes = archive?.files.get(path);
-      const text = bytes
-        ? new TextDecoder().decode(bytes)
-        : await this.publicRepos.loadFile(
-            owner,
-            repo,
-            path,
-            archive?.commit ?? ref,
-          );
+      let text: string;
+      try {
+        text = bytes
+          ? new TextDecoder().decode(bytes)
+          : await this.publicRepos.loadFile(
+              owner,
+              repo,
+              path,
+              archive?.commit ?? ref,
+            );
+      } catch (error) {
+        if (!(error instanceof PublicRepoError) || error.code !== 'not_found')
+          throw error;
+        // The repository is public. Only this file is missing.
+        if (current()) this.state.set('no_readme');
+        return;
+      }
       if (current()) show(path, text, archive);
     } catch (error) {
       if (!current()) return;
