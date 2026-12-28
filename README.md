@@ -5,6 +5,7 @@ Angular app served at [`specscore.studio/app/`](https://specscore.studio/app/) �
 Sibling to [`specscore-studio`](https://github.com/specscore/specscore-studio) (the Astro marketing site that handles everything else on `specscore.studio`).
 
 <!-- dev-approach:v1 -->
+
 ## Our approach to development
 
 We build with our own tooling:
@@ -15,6 +16,7 @@ We build with our own tooling:
 - **[DALgo](https://dalgo.io)** — data access layer for Go
 - **[cover100.dev](https://cover100.dev)** — drive toward 100% test coverage
 - **[DataTug](https://datatug.io)** — query & explore data
+
 <!-- /dev-approach -->
 
 ## What it does
@@ -26,15 +28,15 @@ We build with our own tooling:
 
 ## Tech stack
 
-| Layer | Choice |
-|---|---|
-| Framework | Angular 21 (standalone components, zoneless change detection) |
-| Build | Nx 22 + pnpm |
-| UI | PrimeNG 21 + Tailwind CSS 4 (Aura theme) |
-| Auth | Firebase Auth (`@angular/fire`-free; uses `firebase/auth` directly via DI tokens) |
-| Data | Firestore via thin facade in `apps/app/src/app/core/firebase/firebase.providers.ts` |
+| Layer      | Choice                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------- |
+| Framework  | Angular 21 (standalone components, zoneless change detection)                           |
+| Build      | Nx 22 + pnpm                                                                            |
+| UI         | PrimeNG 21 + Tailwind CSS 4 (Aura theme)                                                |
+| Auth       | Firebase Auth (`@angular/fire`-free; uses `firebase/auth` directly via DI tokens)       |
+| Data       | Firestore via thin facade in `apps/app/src/app/core/firebase/firebase.providers.ts`     |
 | GitHub API | Raw `fetch()` with `Accept: application/vnd.github.html+json` for pre-rendered markdown |
-| Deploy | Cloudflare Workers (Static Assets) — see `wrangler.jsonc` and `worker/index.js` |
+| Deploy     | Cloudflare Workers (Static Assets) — see `wrangler.jsonc` and `worker/index.js`         |
 
 ## Local dev
 
@@ -53,14 +55,15 @@ Every push to `main` deploys to production from GitHub Actions. In [`.github/wor
 
 The job needs two values and fails with one sentence when either is missing:
 
-| Name | Kind | Needs |
-|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | Secret | Account → Workers Scripts → Edit, and Zone → Workers Routes → Edit on `specscore.studio` |
-| `CLOUDFLARE_ACCOUNT_ID` | Variable | The Cloudflare account that owns the Worker (an identifier, not a secret) |
+| Name                    | Kind     | Needs                                                                                    |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | Secret   | Account → Workers Scripts → Edit, and Zone → Workers Routes → Edit on `specscore.studio` |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | The Cloudflare account that owns the Worker (an identifier, not a secret)                |
 
 To go back to an earlier version, revert the change on `main`: the revert deploys like any other push.
 
 The Worker (`worker/index.js`) is a thin path-prefix-stripper:
+
 - Requests under `/app/*` go to this Worker (Cloudflare route specificity)
 - The Worker strips `/app/` and serves static assets from `dist/apps/app/browser/`
 - 404s fall back to `/index.html` for Angular client-side routing
