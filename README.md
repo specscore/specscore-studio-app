@@ -55,10 +55,8 @@ Every push to `main` deploys to production from GitHub Actions. In [`.github/wor
 
 The job needs two values and fails with one sentence when either is missing:
 
-| Name                    | Kind     | Needs                                                                                    |
-| ----------------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`  | Secret   | Account → Workers Scripts → Edit, and Zone → Workers Routes → Edit on `specscore.studio` |
-| `CLOUDFLARE_ACCOUNT_ID` | Variable | The Cloudflare account that owns the Worker (an identifier, not a secret)                |
+- `CLOUDFLARE_API_TOKEN`, a secret: a Cloudflare API token made from the "Edit Cloudflare Workers" template, limited to the account that owns the Worker and the `specscore.studio` zone.
+- `CLOUDFLARE_ACCOUNT_ID`, a variable: the ID of that account. It is an identifier, not a secret.
 
 To go back to an earlier version, revert the change on `main`: the revert deploys like any other push.
 

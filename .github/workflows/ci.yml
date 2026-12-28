@@ -107,6 +107,17 @@ jobs:
           name: app-bundle
           path: dist/apps/app/browser
 
+      - name: Check the downloaded bundle
+        id: bundle
+        run: |
+          cd dist/apps/app/browser
+          main=$(grep -oE 'main-[A-Za-z0-9_-]+\.js' index.html | head -n 1 || true)
+          if [ -z "$main" ] || [ ! -s "$main" ]; then
+            echo '::error::Not deployed: the downloaded bundle has no main-*.js file that its index.html names.'
+            exit 1
+          fi
+          echo "main=${main}" >> "$GITHUB_OUTPUT"
+
       # A slow or re-run older run must not replace a newer version.
       - name: Deploy
         id: deploy
@@ -131,14 +142,11 @@ jobs:
       # status alone proves nothing: check the bundle name and the content type.
       - name: Smoke-test the live site
         if: steps.deploy.outputs.deployed == 'true'
+        env:
+          main: ${{ steps.bundle.outputs.main }}
         run: |
           app=https://specscore.studio/app/
           archive=https://specscore.studio/app/api/archive/sneat-games/hextlers-ext-farm
-          main=$(grep -oE 'main-[A-Za-z0-9_-]+\.js' dist/apps/app/browser/index.html | head -n 1 || true)
-          if [ -z "$main" ]; then
-            echo '::error::The deployed index.html names no main-*.js file.'
-            exit 1
-          fi
 
           app_is_live() {
             code=$(curl -sS --max-time 20 -o page.html -w '%{http_code}' "$app") || code="no answer"
