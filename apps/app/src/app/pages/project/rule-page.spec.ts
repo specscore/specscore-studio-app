@@ -201,7 +201,7 @@ describe('RulePage', () => {
       [...build.querySelectorAll('app-source-blocks h3')].map((h) =>
         h.textContent?.trim(),
       ),
-    ).toEqual(['Lean', 'Starlark', 'Tests']);
+    ).toEqual(['Starlark', 'Tests']);
     expect(
       build.querySelector('[data-column=code] .rule-code')?.textContent,
     ).toContain('def propose');
@@ -212,7 +212,6 @@ describe('RulePage', () => {
     ).toBe(
       `https://github.com/ana/rule/blob/${'b'.repeat(40)}/pack/farm.star#L1-L4`,
     );
-    expect(build.textContent).toContain('A separate comparison checks');
     expect(
       page.querySelector('[data-requirement=city-link]')?.textContent,
     ).not.toContain('What actually runs.');
@@ -230,7 +229,9 @@ describe('RulePage', () => {
     fixture.componentRef.setInput('file', file());
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
-    const button = page.querySelector('button') as HTMLButtonElement;
+    const button = page.querySelector(
+      'app-source-blocks button',
+    ) as HTMLButtonElement;
     expect(button.textContent?.trim()).toBe('Show all 32 lines');
     button.click();
     fixture.detectChanges();
@@ -428,5 +429,40 @@ describe('real SpecsCore forms', () => {
         '[REQ:other](../parent/README.md#req:other)',
       ].map(local),
     ).toEqual([1, 1, 1, 1, 1, 0, 0, 0]);
+  });
+
+  // specscore:verifies feature/public-rule-page#ac:three-columns
+  it('shows a proof only while its button is pressed', () => {
+    const fixture = TestBed.createComponent(RulePage);
+    fixture.componentRef.setInput('file', file());
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    const build = page.querySelector('[data-requirement=build]') as HTMLElement;
+    const button = build.querySelector(
+      '[aria-controls=proof-build]',
+    ) as HTMLButtonElement;
+    const press = () => {
+      button.click();
+      fixture.detectChanges();
+    };
+    expect(page.textContent).not.toContain('Lean');
+    expect(button.textContent).toContain('Show the proof');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    press();
+    const proof = build.querySelector('#proof-build') as HTMLElement;
+    expect(proof.hidden).toBe(false);
+    expect(proof.querySelector('h3')?.textContent).toBe('Lean');
+    expect(proof.textContent).toContain('Studio shows it but does not run it.');
+    expect(button.textContent).toContain('Hide the proof');
+    expect(
+      page.querySelectorAll('[data-column=model]:not([hidden])'),
+    ).toHaveLength(1);
+    press();
+    expect(proof.hidden).toBe(true);
+    expect(page.textContent).not.toContain('Lean');
+    press();
+    fixture.componentRef.setInput('file', file());
+    fixture.detectChanges();
+    expect(page.textContent).not.toContain('Lean');
   });
 });

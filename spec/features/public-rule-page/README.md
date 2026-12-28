@@ -53,13 +53,11 @@ On `spec/features/{slug}`, show each `REQ` with the blocks whose comments point 
 
 #### REQ: three-columns
 
-Give each requirement one row with three columns: the specification, its formal model and its code. Name a column after its language when it has only one, such as Lean or Starlark. Leave out the model column when the feature has no model. Show real line numbers. On narrower screens put the model and code below the specification, then below each other.
+Show each requirement beside its code, in two columns. When a formal model is linked, offer a *Show the proof* button that adds the model as a third column for that requirement, and hides it again. Keep proofs closed at first. Say in the open column that the proof is about the model and that Studio does not run it.
 
-#### REQ: matching-steps
+Name a column after its language when it has only one, such as Lean or Starlark. Show real line numbers. On narrower screens put the parts below each other: the specification, the code, then the proof.
 
-An author can match smaller parts than a requirement. The requirement lists numbered steps. A comment of its own, such as `# step 2`, `-- step 2` or `// step 2`, starts the lines that belong to that step. They run to the next step comment, `step end` or the end of the block. One comment can name several steps, such as `# step 2, 3`.
-
-When a requirement has a numbered list and its model or code has step comments, give every step its own row. Put unnumbered text and code in a row above them. Say when a step is not marked in the model or the code, or when the code marks a step that the specification does not list. Without step comments keep one row for the requirement. Never guess a match from names or order.
+Match whole requirements only. A row says that its parts are linked, not that single lines or steps correspond. Nothing could check such smaller matches.
 
 #### REQ: examples-with-requirement
 
@@ -67,7 +65,7 @@ Show an acceptance criterion under the requirement it verifies. Use its `(verifi
 
 #### REQ: explain-in-place
 
-Explain in one sentence what code, a formal model and tests are for, the first time each appears. State that a proof is about the model, and that a separate comparison connects it to the code.
+Explain in one sentence what code, a formal model and tests are for, the first time each appears. State that a proof is about the model and not about the code itself.
 
 #### REQ: exact-version
 
@@ -101,17 +99,13 @@ Scenario: a player reads the Farm rule without an account
 
 ### AC: three-columns (verifies REQ:three-columns)
 
-Scenario: a rule with a model and code on a wide screen
+Scenario: a visitor opens a proof
 **Given** a requirement with linked Lean and Starlark
-**When** its page opens at 1600 pixels, and then at 320
-**Then** the three parts start at the same height beside each other, and then stand below each other without sideways scrolling
-
-### AC: matching-steps (verifies REQ:matching-steps)
-
-Scenario: the author marked steps
-**Given** three numbered steps, each marked in the Lean model and the Starlark rule in a different order
-**When** the page opens
-**Then** each step has one row with its own text, theorem and code, and a missing mark is named
+**When** its page opens at 1600 pixels
+**Then** the specification and the Starlark stand beside each other and no Lean is shown
+**When** the visitor presses *Show the proof*
+**Then** the Lean model stands beside them as a third column, and pressing again hides it
+**And** at 320 pixels the open parts stand below each other without sideways scrolling
 
 ### AC: private-or-missing (verifies REQ:public-without-sign-in)
 

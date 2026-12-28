@@ -1,4 +1,10 @@
-import { Component, ViewEncapsulation, computed, input } from '@angular/core';
+import {
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  ViewEncapsulation,
+} from '@angular/core';
 import {
   renderMarkdown,
   type MarkdownPlace,
@@ -8,7 +14,6 @@ import {
   readable,
   sourceBlocks,
 } from '@/app/core/public-repo/spec-document';
-import { matchRows } from '@/app/core/public-repo/matching';
 import { SourceBlocksComponent } from './source-blocks';
 
 export interface PublicFile {
@@ -170,97 +175,59 @@ export function githubActions(
             [attr.data-requirement]="r.slug"
           >
             <h2 class="text-xl font-semibold mt-0 mb-2">{{ name(r.slug) }}</h2>
-            @for (row of rows().get(r.slug); track row.step) {
-              <div
-                class="rule-row"
-                [class.rule-row-pair]="!hasModels()"
-                [attr.data-step]="row.step"
-              >
-                <div class="rule-spec min-w-0">
-                  <h3 class="rule-label" [class.rule-label-repeated]="!$first">
-                    Specification
-                  </h3>
-                  <div class="rule-step">
-                    @if (row.step !== null) {
-                      <span class="rule-number"
-                        ><span class="sr-only">Step </span>{{ row.step }}</span
-                      >
-                    }
-                    @if (row.markdown) {
-                      <div
-                        class="markdown-body min-w-0"
-                        [innerHTML]="html(row.markdown)"
-                      ></div>
-                    } @else if (row.step === null) {
-                      <p class="text-muted-color m-0">Shared by every step</p>
-                    } @else {
-                      <p class="text-muted-color m-0">
-                        The code marks this step, but the specification does not
-                        list it.
-                      </p>
-                    }
-                  </div>
-                </div>
-                @if (hasModels()) {
-                  <div class="min-w-0" data-column="model">
-                    @if (row.models.length) {
-                      <app-source-blocks
-                        [label]="modelLabel()"
-                        [repeated]="!$first"
-                        [note]="
-                          $first && firstWith('models') === r.slug
-                            ? modelNote
-                            : ''
-                        "
-                        [blocks]="row.models"
-                        [base]="blobUrl()"
-                      />
-                    } @else if (file().commit) {
-                      <h3
-                        class="rule-label"
-                        [class.rule-label-repeated]="!$first"
-                      >
-                        {{ modelLabel() }}
-                      </h3>
-                      <p class="text-muted-color m-0">
-                        {{
-                          row.step === null
-                            ? 'No model points to this requirement.'
-                            : 'Not marked in the model.'
-                        }}
-                      </p>
-                    }
-                  </div>
+            <div class="rule-row" [class.rule-row-proof]="proofs().has(r.slug)">
+              <div class="min-w-0" data-column="spec">
+                <h3 class="rule-label">Specification</h3>
+                <div class="markdown-body" [innerHTML]="html(r.markdown)"></div>
+              </div>
+              <div class="min-w-0" data-column="code">
+                @if (r.code.length) {
+                  <app-source-blocks
+                    [label]="codeLabel()"
+                    [note]="firstCoded() === r.slug ? codeNote : ''"
+                    [blocks]="r.code"
+                    [base]="blobUrl()"
+                  />
+                } @else if (file().commit) {
+                  <h3 class="rule-label">{{ codeLabel() }}</h3>
+                  <p class="text-muted-color m-0">
+                    No code points to this requirement.
+                  </p>
                 }
-                <div class="min-w-0" data-column="code">
-                  @if (row.code.length) {
+                @if (r.models.length) {
+                  <button
+                    type="button"
+                    class="text-primary underline bg-transparent border-0 px-0 py-2 cursor-pointer"
+                    [attr.aria-expanded]="proofs().has(r.slug)"
+                    [attr.aria-controls]="'proof-' + r.slug"
+                    (click)="toggleProof(r.slug)"
+                  >
+                    {{
+                      proofs().has(r.slug)
+                        ? 'Hide the proof'
+                        : 'Show the proof'
+                    }}<span class="sr-only"> for {{ name(r.slug) }}</span>
+                  </button>
+                }
+              </div>
+              @if (r.models.length) {
+                <div
+                  class="min-w-0"
+                  data-column="model"
+                  [id]="'proof-' + r.slug"
+                  [hidden]="!proofs().has(r.slug)"
+                >
+                  @if (proofs().has(r.slug)) {
                     <app-source-blocks
-                      [label]="codeLabel()"
-                      [repeated]="!$first"
-                      [note]="
-                        $first && firstWith('code') === r.slug ? codeNote : ''
-                      "
-                      [blocks]="row.code"
+                      [label]="modelLabel()"
+                      [note]="modelNote"
+                      [blocks]="r.models"
                       [base]="blobUrl()"
                     />
-                  } @else if (file().commit) {
-                    <h3
-                      class="rule-label"
-                      [class.rule-label-repeated]="!$first"
-                    >
-                      {{ codeLabel() }}
-                    </h3>
-                    <p class="text-muted-color m-0">
-                      {{
-                        row.step === null
-                          ? 'No code points to this requirement.'
-                          : 'Not marked in the code.'
-                      }}
-                    </p>
                   }
                 </div>
-              </div>
-            }
+              }
+            </div>
             @for (c of r.examples; track c.slug) {
               <div class="rule-example" [attr.data-example]="c.slug">
                 <h3 class="text-base font-semibold mt-0 mb-1">Example</h3>
@@ -375,56 +342,24 @@ export function githubActions(
         gap: 1rem 1.5rem;
         padding: 0.75rem 0;
       }
-      app-rule-page .rule-row[data-step] {
-        border-top: 1px solid var(--surface-border);
-      }
-      app-rule-page .rule-row[data-step]:hover {
-        background: color-mix(in srgb, var(--primary-color) 8%, transparent);
-      }
       app-rule-page .rule-label {
         margin: 0 0 0.5rem;
         font-weight: 600;
-      }
-      app-rule-page .rule-step {
-        display: flex;
-        gap: 0.75rem;
-      }
-      app-rule-page .rule-number {
-        flex: none;
-        display: grid;
-        place-items: center;
-        min-width: 1.75rem;
-        height: 1.75rem;
-        padding: 0 0.4rem;
-        border-radius: 1rem;
-        font-weight: 600;
-        color: var(--primary-contrast-color);
-        background: var(--primary-color);
       }
       @container (min-width: 640px) {
         app-rule-page .rule-row {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-        app-rule-page .rule-spec {
+        app-rule-page .rule-row-proof [data-column='model'] {
           grid-column: 1 / -1;
         }
       }
       @container (min-width: 960px) {
-        app-rule-page .rule-row {
+        app-rule-page .rule-row-proof {
           grid-template-columns: repeat(3, minmax(0, 1fr));
         }
-        app-rule-page .rule-row-pair {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        app-rule-page .rule-spec {
+        app-rule-page .rule-row-proof [data-column='model'] {
           grid-column: auto;
-        }
-        app-rule-page .rule-label-repeated {
-          position: absolute;
-          width: 1px;
-          height: 1px;
-          overflow: hidden;
-          clip-path: inset(50%);
         }
       }
       app-rule-page .rule-example {
@@ -442,7 +377,7 @@ export class RulePage {
   // specscore:implements feature/public-rule-page#req:explain-in-place
   readonly codeNote = 'What actually runs.';
   readonly modelNote =
-    'The same rule described a second time, so that a computer can prove statements about it. The proof is about this model. A separate comparison checks that the code agrees with it.';
+    'The same rule described a second time, so that a computer can prove statements about it. The proof is about this description, not about the code itself. Studio shows it but does not run it.';
   readonly testNote = 'Checks that run the code on chosen cases.';
   readonly name = readable;
   readonly address = computed(() => fileUrl(this.file()));
@@ -476,17 +411,16 @@ export class RulePage {
     this.actions().find((a) => a.op === this.op()),
   );
   // specscore:implements feature/public-rule-page#req:three-columns
-  readonly rows = computed(
-    () =>
-      new Map(
-        this.feature()?.requirements.map((r) => [r.slug, matchRows(r)]) ?? [],
-      ),
-  );
-  readonly hasModels = computed(
-    () => !!this.feature()?.requirements.some((r) => r.models.length),
-  );
+  /** Requirements whose proof is open. Another file starts with none. */
+  readonly proofs = linkedSignal<PublicFile, ReadonlySet<string>>({
+    source: this.file,
+    computation: () => new Set<string>(),
+  });
   readonly modelLabel = computed(() => this.language('models', 'Formal model'));
   readonly codeLabel = computed(() => this.language('code', 'Code'));
+  readonly firstCoded = computed(
+    () => this.feature()?.requirements.find((r) => r.code.length)?.slug,
+  );
   readonly firstTested = computed(
     () =>
       this.feature()?.requirements.find((r) => this.testsOf(r).length)?.slug,
@@ -502,8 +436,10 @@ export class RulePage {
     return names.size === 1 ? [...names][0] : otherwise;
   }
 
-  firstWith(kind: 'code' | 'models'): string | undefined {
-    return this.feature()?.requirements.find((r) => r[kind].length)?.slug;
+  toggleProof(slug: string): void {
+    const next = new Set(this.proofs());
+    if (!next.delete(slug)) next.add(slug);
+    this.proofs.set(next);
   }
 
   /** Tests of the requirement and of its examples, each once. */

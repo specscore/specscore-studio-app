@@ -9,9 +9,7 @@ const SHORT = 14;
   standalone: true,
   template: `
     <section class="min-w-0">
-      <h3 class="rule-label" [class.rule-label-repeated]="repeated()">
-        {{ label() }}
-      </h3>
+      <h3 class="rule-label">{{ label() }}</h3>
       @if (note()) {
         <p class="text-sm text-muted-color mt-1 mb-0">{{ note() }}</p>
       }
@@ -29,19 +27,23 @@ const SHORT = 14;
               <span class="text-muted-color"> · {{ block.language }}</span>
             }
           </figcaption>
-          <div class="rule-pane">
-            <pre class="rule-lines" aria-hidden="true">{{
-              numbers(block)
-            }}</pre>
-            <pre
-              class="rule-code"
-              tabindex="0"
-              role="region"
-              [attr.aria-label]="
-                label() + ' in ' + block.path + ', line ' + block.start
-              "
-            ><code>{{ shown(block) }}</code></pre>
-          </div>
+          @if (block.start > block.to) {
+            <p class="text-muted-color m-0">No lines follow this comment.</p>
+          } @else {
+            <div class="rule-pane">
+              <pre class="rule-lines" aria-hidden="true">{{
+                numbers(block)
+              }}</pre>
+              <pre
+                class="rule-code"
+                tabindex="0"
+                role="region"
+                [attr.aria-label]="
+                  label() + ' in ' + block.path + ', line ' + block.start
+                "
+              ><code>{{ shown(block) }}</code></pre>
+            </div>
+          }
           @if (length(block) > short) {
             <button
               type="button"
@@ -95,8 +97,6 @@ const SHORT = 14;
 export class SourceBlocksComponent {
   readonly label = input.required<string>();
   readonly note = input('');
-  /** The same heading already stands above this column. */
-  readonly repeated = input(false);
   readonly blocks = input.required<readonly SourceBlock[]>();
   /** `https://github.com/{owner}/{repo}/blob/{commit}/` */
   readonly base = input.required<string>();
