@@ -194,11 +194,11 @@ export function parseFeature(
       const plain = line.replace(
         /\[([^\]]*)\]\(([^)]*)\)/g,
         (_, label: string, target: string) => {
-          // Spaces keep the text around the link out of the name.
+          // A space keeps the text after the link out of the name.
           const place = target.replace(/^(?:\.\/)?README\.md(?=#)/, '');
           if (place.includes('#req:')) return ` ${place} `;
           if (place.startsWith('#') || !label.includes('REQ:'))
-            return ` ${label} `;
+            return `${label} `;
           return ' another/#req:feature ';
         },
       );
