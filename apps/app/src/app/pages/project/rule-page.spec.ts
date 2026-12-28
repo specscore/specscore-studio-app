@@ -88,9 +88,8 @@ const file = (over: Partial<PublicFile> = {}): PublicFile => ({
   files: new Map(
     Object.entries({
       'pack/farm.star': STAR,
-      'pack/Farm.lean':
-        `-- ${MARK}:formalizes feature/farm#req:build\ntheorem once : True := trivial\n`,
-      'farm_test.go`: `// ${MARK}:verifies feature/farm#ac:build\nfunc TestBuild() {\n${`\tstep()\n'.repeat(30)}}\n`,
+      'pack/Farm.lean': `-- ${MARK}:formalizes feature/farm#req:build\ntheorem once : True := trivial\n`,
+      'farm_test.go': `// ${MARK}:verifies feature/farm#ac:build\nfunc TestBuild() {\n${'\tstep()\n'.repeat(30)}}\n`,
       'README.md': `${MARK}:implements feature/farm#req:build`,
       Makefile: `${MARK}:implements feature/farm#req:build`,
     }).map(([path, text]) => [path, new TextEncoder().encode(text)]),
