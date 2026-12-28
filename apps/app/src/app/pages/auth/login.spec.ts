@@ -14,6 +14,12 @@ vi.mock('@sneat/auth-ui/web-component/browser', () => ({
   defineSneatSignIn: vi.fn(),
 }));
 
+/** The value, or a clear failure instead of a later type error. */
+function need<T>(value: T | null | undefined, what: string): T {
+  if (value === null || value === undefined) throw new Error(`missing ${what}`);
+  return value;
+}
+
 describe('Login', () => {
   const auth = {
     signInWithGitHub: vi.fn<() => Promise<void>>(),
@@ -47,8 +53,8 @@ describe('Login', () => {
     const fixture = TestBed.createComponent(Login);
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
-    const element = host.querySelector('sneat-sign-in')!;
-    return { element, navigate, signIn: element.actions!.signInWithProvider! };
+    const element = need(host.querySelector('sneat-sign-in'), 'sign-in form');
+    return { element, navigate, signIn: need(element.actions?.signInWithProvider, 'sign-in action') };
   }
 
   it.each([
@@ -148,9 +154,12 @@ describe('Login route during provider sign-in', () => {
     const harness = await RouterTestingHarness.create('/previous');
     await harness.navigateByUrl(loginUrl, Login);
 
-    const element = harness.routeNativeElement!.querySelector('sneat-sign-in')!;
-    const back = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a[role="link"]')!;
-    const attempt = element.actions!.signInWithProvider!('github.com', new AbortController().signal);
+    const element = need(harness.routeNativeElement?.querySelector('sneat-sign-in'), 'sign-in form');
+    const back = need(
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>('a[role="link"]'),
+      'back link',
+    );
+    const attempt = need(element.actions?.signInWithProvider, 'sign-in action')('github.com', new AbortController().signal);
     harness.detectChanges();
 
     return { attempt, back, harness, location, router };
