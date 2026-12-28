@@ -51,6 +51,16 @@ When the archive is too large or unavailable, show the requested file alone, up 
 
 On `spec/features/{slug}`, show each `REQ` with the blocks whose comments point to it: `specscore:implements` as code, `specscore:formalizes` as the formal model and `specscore:verifies` as tests. A block runs from its comment to the next SpecsCore comment in that file. Show its file, lines and a link to those lines on GitHub at the shown commit. Shorten long blocks, with a control to show the rest. Show at most 40 blocks of each kind for one requirement. Say when a requirement has no linked code, even if it has a model or tests.
 
+#### REQ: three-columns
+
+Give each requirement one row with three columns: the specification, its formal model and its code. Name a column after its language when it has only one, such as Lean or Starlark. Leave out the model column when the feature has no model. Show real line numbers. On narrower screens put the model and code below the specification, then below each other.
+
+#### REQ: matching-steps
+
+An author can match smaller parts than a requirement. The requirement lists numbered steps. A comment of its own, such as `# step 2`, `-- step 2` or `// step 2`, starts the lines that belong to that step. They run to the next step comment, `step end` or the end of the block. One comment can name several steps, such as `# step 2, 3`.
+
+When a requirement has a numbered list and its model or code has step comments, give every step its own row. Put unnumbered text and code in a row above them. Say when a step is not marked in the model or the code, or when the code marks a step that the specification does not list. Without step comments keep one row for the requirement. Never guess a match from names or order.
+
 #### REQ: examples-with-requirement
 
 Show an acceptance criterion under the requirement it verifies. Use its `(verifies REQ:…)` list or its **Requirements:** line, or the same name when it has neither. List the others, and examples of another feature's requirements, under *More examples*.
@@ -88,6 +98,20 @@ Scenario: a player reads the Farm rule without an account
 **Given** a visitor who is not signed in
 **When** they open `/app/github.com/sneat-games/hextlers-ext-farm/spec/features/farm`
 **Then** the page shows the Farm requirements, each beside its Starlark, Lean and Go blocks and its example, and the exact commit, without a request to GitHub's API
+
+### AC: three-columns (verifies REQ:three-columns)
+
+Scenario: a rule with a model and code on a wide screen
+**Given** a requirement with linked Lean and Starlark
+**When** its page opens at 1600 pixels, and then at 320
+**Then** the three parts start at the same height beside each other, and then stand below each other without sideways scrolling
+
+### AC: matching-steps (verifies REQ:matching-steps)
+
+Scenario: the author marked steps
+**Given** three numbered steps, each marked in the Lean model and the Starlark rule in a different order
+**When** the page opens
+**Then** each step has one row with its own text, theorem and code, and a missing mark is named
 
 ### AC: private-or-missing (verifies REQ:public-without-sign-in)
 

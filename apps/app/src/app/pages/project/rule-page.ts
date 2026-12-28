@@ -191,7 +191,9 @@ export function githubActions(
                         class="markdown-body min-w-0"
                         [innerHTML]="html(row.markdown)"
                       ></div>
-                    } @else if (row.step !== null) {
+                    } @else if (row.step === null) {
+                      <p class="text-muted-color m-0">Shared by every step</p>
+                    } @else {
                       <p class="text-muted-color m-0">
                         The code marks this step, but the specification does not
                         list it.

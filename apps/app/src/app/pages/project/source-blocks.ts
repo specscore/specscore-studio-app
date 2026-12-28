@@ -25,7 +25,9 @@ const SHORT = 14;
               [href]="address(block)"
               >{{ block.path }}</a
             >
-            <span class="text-muted-color"> · {{ block.language }}</span>
+            @if (block.language !== label()) {
+              <span class="text-muted-color"> · {{ block.language }}</span>
+            }
           </figcaption>
           <div class="rule-pane">
             <pre class="rule-lines" aria-hidden="true">{{

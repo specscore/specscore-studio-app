@@ -71,8 +71,9 @@ function numbered(
   ]);
   const text = (part: Token[]) => part.map((token) => token.raw).join('');
   return {
-    around:
-      `${text(tokens.slice(0, at))}\n\n${text(tokens.slice(at + 1))}`.trim(),
+    around: `${text(tokens.slice(0, at))}\n\n${text(tokens.slice(at + 1))}`
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
     items: new Map(items),
   };
 }

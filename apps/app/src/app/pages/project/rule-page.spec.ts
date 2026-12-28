@@ -198,14 +198,18 @@ describe('RulePage', () => {
     const page = render();
     const build = page.querySelector('[data-requirement=build]') as HTMLElement;
     expect(
-      [...build.querySelectorAll('app-source-blocks h3')].map(
-        (h) => h.textContent,
+      [...build.querySelectorAll('app-source-blocks h3')].map((h) =>
+        h.textContent?.trim(),
       ),
-    ).toEqual(['Code', 'Formal model', 'Tests']);
-    expect(build.querySelector('app-source-blocks pre')?.textContent).toContain(
-      'def propose',
-    );
-    expect(build.querySelector('figcaption a')?.getAttribute('href')).toBe(
+    ).toEqual(['Lean', 'Starlark', 'Tests']);
+    expect(
+      build.querySelector('[data-column=code] .rule-code')?.textContent,
+    ).toContain('def propose');
+    expect(
+      build
+        .querySelector('[data-column=code] figcaption a')
+        ?.getAttribute('href'),
+    ).toBe(
       `https://github.com/ana/rule/blob/${'b'.repeat(40)}/pack/farm.star#L1-L4`,
     );
     expect(build.textContent).toContain('A separate comparison checks');
@@ -232,8 +236,10 @@ describe('RulePage', () => {
     fixture.detectChanges();
     expect(button.textContent?.trim()).toBe('Show less');
     expect(
-      button.closest('figure')?.querySelector('pre')?.textContent?.split('\n')
-        .length,
+      button
+        .closest('figure')
+        ?.querySelector('.rule-code')
+        ?.textContent?.split('\n').length,
     ).toBe(32);
     button.click();
     fixture.detectChanges();
