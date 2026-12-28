@@ -7,14 +7,12 @@ export function validRef(ref: string): boolean {
     REF.test(ref) &&
     !ref.includes('..') &&
     !ref.includes('@{') &&
+    !ref.endsWith('.') &&
     ref
       .split('/')
       .every(
         (part) =>
-          part !== '' &&
-          !part.startsWith('.') &&
-          !part.endsWith('.') &&
-          !part.endsWith('.lock'),
+          part !== '' && !part.startsWith('.') && !part.endsWith('.lock'),
       )
   );
 }

@@ -55,7 +55,8 @@ function pax(data: Uint8Array): Map<string, string> {
   const records = new Map<string, string>();
   for (let at = 0; at < data.length;) {
     const space = data.indexOf(32, at);
-    const digits = space < 0 ? '' : text.decode(data.subarray(at, space));
+    if (space < 0) throw broken();
+    const digits = text.decode(data.subarray(at, space));
     const size = /^[1-9][0-9]{0,6}$/.test(digits) ? Number(digits) : 0;
     if (
       size <= space - at ||
@@ -99,9 +100,14 @@ export function readTar(
   let at = 0;
   for (;;) {
     const header = data.subarray(at, at + BLOCK);
-    // A complete archive ends with an empty block. A cut one does not.
+    // A complete archive ends with two empty blocks. A cut one does not.
     if (header.length < BLOCK) throw broken();
-    if (header.every((byte) => byte === 0)) break;
+    if (header.every((byte) => byte === 0)) {
+      const last = data.subarray(at + BLOCK, at + 2 * BLOCK);
+      if (last.length < BLOCK || last.some((byte) => byte !== 0))
+        throw broken();
+      break;
+    }
     if (++entries > limits.entries) throw new Error('too many archive entries');
     if (octal(header, 148, 8) !== checksum(header)) throw broken();
     const size = octal(header, 124, 12);

@@ -252,6 +252,8 @@ export function githubActions(
               [href]="repoUrl() + '/commit/' + file().commit"
               >{{ file().commit.slice(0, 7) }}</a
             >
+          } @else {
+            · version not known
           }
           ·
           <a class="underline" target="_blank" rel="noopener" [href]="address()"
@@ -341,7 +343,7 @@ export class RulePage {
     const file = this.file();
     const slug = featureSlug(file.path);
     return slug
-      ? parseFeature(file.markdown, sourceBlocks(file.files, slug))
+      ? parseFeature(file.markdown, sourceBlocks(file.files, slug), slug)
       : null;
   });
   readonly actions = computed(() =>

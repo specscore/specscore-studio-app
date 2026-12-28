@@ -57,7 +57,9 @@ export function renderMarkdown(source: string, place: MarkdownPlace): string {
     point(link, 'href', false);
   for (const picture of page.querySelectorAll('[src]'))
     point(picture, 'src', true);
-  for (const picture of page.querySelectorAll('[srcset]'))
-    picture.removeAttribute('srcset');
+  for (const name of ['srcset', 'poster']) {
+    for (const element of page.querySelectorAll(`[${name}]`))
+      element.removeAttribute(name);
+  }
   return page.body.innerHTML;
 }

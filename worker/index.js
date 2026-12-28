@@ -49,15 +49,10 @@ export function validRef(ref) {
     REF.test(ref) &&
     !ref.includes('..') &&
     !ref.includes('@{') &&
+    !ref.endsWith('.') &&
     ref
       .split('/')
-      .every(
-        (part) =>
-          part &&
-          !part.startsWith('.') &&
-          !part.endsWith('.') &&
-          !part.endsWith('.lock'),
-      )
+      .every((part) => part && !part.startsWith('.') && !part.endsWith('.lock'))
   );
 }
 

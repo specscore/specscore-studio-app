@@ -22,7 +22,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { CanActivateFn, UrlMatcher, UrlTree, UrlSegment } from '@angular/router';
-import { isAllowedForgeHost } from './forge-host.allowlist';
+import { isAllowedForgeHost, normalizeForgeHost } from './forge-host.allowlist';
 
 /**
  * Optional query-parameter contract shared by both URL shapes per
@@ -238,7 +238,8 @@ export const urlSchemeGuard: CanActivateFn = (route): boolean | UrlTree => {
   if (segs.length < 3) return true;
   const [host, org, repo, ...rest] = segs;
 
-  if (!isAllowedForgeHost(host.path)) {
+  const gitHost = normalizeForgeHost(host.path);
+  if (gitHost === null || !isAllowedForgeHost(gitHost)) {
     return rejectToUnsupportedSource();
   }
   if (!arePathSegmentsValid(rest)) {
@@ -246,7 +247,7 @@ export const urlSchemeGuard: CanActivateFn = (route): boolean | UrlTree => {
   }
   inject(UrlSchemeCoordinatesService).set({
     kind: 'path',
-    git_host: host.path,
+    git_host: gitHost,
     org: org.path,
     repo: repo.path,
     path: rest.map((s) => s.path).join('/'),

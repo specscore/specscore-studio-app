@@ -123,13 +123,19 @@ describe('readTar', () => {
     expect(() => readTar(tar([{ ...one, checksum: '0000001\0' }]))).toThrow(
       'broken',
     );
-    for (const body of ['junk', '9 a=b\n', '12 size=99\n'.replace('12', '11')])
+    for (const body of [
+      'junk',
+      '12 path=abctail',
+      '11 path=abc\ntail',
+      '9 a=b\n',
+      '12 size=99\n'.replace('12', '11'),
+    ])
       expect(
         () => readTar(tar([{ name: 'x', type: 'x', body }, one])),
         body,
       ).toThrow('broken');
     const cut = tar([one, { name: 'r/b', body: 'y'.repeat(600) }]);
-    for (const end of [cut.length - 1024, cut.length - 1536])
+    for (const end of [cut.length - 512, cut.length - 1024, cut.length - 1536])
       expect(() => readTar(cut.subarray(0, end))).toThrow('broken');
     expect(() =>
       readTar(tar([{ name: 'r/a' }, { name: 'r/b' }]), {
@@ -257,7 +263,10 @@ describe('PublicRepoService', () => {
       ).rejects.toMatchObject({ code: 'invalid' });
     }
     expect(
-      validRef('feature/x') && validRef('v1.2.0') && validRef(COMMIT),
+      validRef('foo./bar') &&
+        validRef('feature/x') &&
+        validRef('v1.2.0') &&
+        validRef(COMMIT),
     ).toBe(true);
     expect(answers).not.toHaveBeenCalled();
   });
