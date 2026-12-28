@@ -424,11 +424,16 @@ describe('real SpecsCore forms', () => {
         '[REQ:other](#req-other)',
         '[REQ:other](#req:other)-related',
         '[REQ:other](./README.md#req:other)',
+        'REQ:[other](#req-other)',
+        'REQ:[`other`](#req-other)',
+        'REQ:other[details](./notes.md)',
+        'REQ:other, see [notes](./notes.md)',
         '[REQ:other](parent#req:other)',
         '[REQ:other](../parent/README.md#req-other)',
         '[REQ:other](../parent/README.md#req:other)',
+        'REQ:[other](../parent/README.md#req-other)',
       ].map(local),
-    ).toEqual([1, 1, 1, 1, 1, 0, 0, 0]);
+    ).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0]);
   });
 
   // specscore:verifies feature/public-rule-page#ac:three-columns
