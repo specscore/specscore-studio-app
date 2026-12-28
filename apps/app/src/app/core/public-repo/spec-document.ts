@@ -10,6 +10,8 @@ export interface SourceBlock {
   readonly path: string;
   readonly language: string;
   readonly from: number;
+  /** Line of the first line of `code`. */
+  readonly start: number;
   readonly to: number;
   readonly code: string;
 }
@@ -142,6 +144,7 @@ export function sourceBlocks(
           path,
           language,
           from: line + 1,
+          start: body + 1,
           to: end,
           code,
         });
