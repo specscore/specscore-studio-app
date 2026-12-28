@@ -248,4 +248,18 @@ describe('ProjectPage', () => {
     await t.settle();
     expect(t.text()).toContain('Your GitHub account cannot open this');
   });
+
+  it('tries every README name when the archive is too large', async () => {
+    const t = setup();
+    t.repos.loadFile.mockImplementation(
+      async (_o: string, _r: string, path: string) => {
+        if (path === 'readme.md') return 'Small letters';
+        throw new PublicRepoError('not_found');
+      },
+    );
+    await t.settle();
+    t.loads[0].reject(new PublicRepoError('too_large'));
+    await t.settle();
+    expect(t.text()).toContain('Small letters');
+  });
 });

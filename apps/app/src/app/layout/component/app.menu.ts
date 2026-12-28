@@ -64,6 +64,11 @@ export class AppMenu implements OnInit {
                 this.updateMenu();
             });
         });
+        // A version found after the navigation changes the address as well.
+        effect(() => {
+            this.urlScheme.coordinates();
+            untracked(() => this.updateMenu());
+        });
     }
 
     private resetChildren() {
