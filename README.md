@@ -49,14 +49,21 @@ Before sign-in works locally, fill in real Firebase credentials in `apps/app/src
 
 ## Deploy
 
-Production deploys happen automatically when you push to `main`. **Cloudflare's GitHub integration** (Workers Builds) runs `pnpm install && pnpm exec nx build app` and deploys to the `specscore-studio-app` Worker, bound to `specscore.studio/app/*`.
+Every push to `main` deploys to production from GitHub Actions. In [`.github/workflows/ci.yml`](.github/workflows/ci.yml), the `Deploy to Cloudflare` job starts after `Build & Test` has passed, uploads the bundle that job built and tested to the `specscore-studio-app` Worker with `wrangler deploy`, and then checks the live site. Pull requests never deploy.
+
+The job needs two values and fails with one sentence when either is missing:
+
+| Name | Kind | Needs |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Secret | Account → Workers Scripts → Edit, and Zone → Workers Routes → Edit on `specscore.studio` |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | The Cloudflare account that owns the Worker (an identifier, not a secret) |
+
+To go back to an earlier version, revert the change on `main`: the revert deploys like any other push.
 
 The Worker (`worker/index.js`) is a thin path-prefix-stripper:
 - Requests under `/app/*` go to this Worker (Cloudflare route specificity)
 - The Worker strips `/app/` and serves static assets from `dist/apps/app/browser/`
 - 404s fall back to `/index.html` for Angular client-side routing
-
-The GitHub Actions CI (`.github/workflows/ci.yml`) only verifies build + tests pass. It does **not** deploy.
 
 ## Repo layout
 
@@ -68,7 +75,7 @@ worker/
   index.js             Cloudflare Worker: /app/ prefix stripper + SPA fallback
 wrangler.jsonc         Cloudflare Workers config (routes, asset binding)
 firebase.json          Firestore rules + indexes (auth/data backend)
-.github/workflows/     CI: build + unit test on every push/PR
+.github/workflows/     CI: build + test on every PR and push to main; deploy from main
 ```
 
 ## SpecsCore brand architecture
