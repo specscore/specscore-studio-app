@@ -402,4 +402,23 @@ describe('real SpecsCore forms', () => {
     );
     expect(f.requirements.map((r) => r.examples.length)).toEqual([0, 1]);
   });
+
+  it('follows the target of a linked requirement, not its label', () => {
+    const local = (reference: string) =>
+      parseFeature(
+        `# Feature: F\n\n#### REQ: other\n\nA.\n\n### AC: case\n\n**Requirements:** ${reference}\n\nB.`,
+        new Map(),
+        'farm',
+      ).requirements[0].examples.length;
+    expect(
+      [
+        '[REQ:other](#req:other)',
+        '[REQ:other](farm#req:other)',
+        '[REQ:other](#req-other)',
+        '[REQ:other](parent#req:other)',
+        '[REQ:other](../parent/README.md#req-other)',
+        '[REQ:other](../parent/README.md#req:other)',
+      ].map(local),
+    ).toEqual([1, 1, 1, 0, 0, 0]);
+  });
 });

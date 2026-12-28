@@ -190,13 +190,22 @@ export function parseFeature(
     } else if (ac) {
       // Both documented forms: in the heading, or a Requirements line.
       const line = /^\*\*Requirements:\*\*(.*)$/m.exec(body)?.[1] ?? '';
+      // A link says where its requirement is. Its label does not.
+      const plain = line.replace(
+        /\[([^\]]*)\]\(([^)]*)\)/g,
+        (_, label: string, target: string) => {
+          if (target.includes('#req:')) return target;
+          if (target.startsWith('#') || !label.includes('REQ:')) return label;
+          return 'another/#req:feature';
+        },
+      );
       const verifies = [
-        ...[...`${ac[2]} ${line}`.matchAll(/REQ:([a-z0-9-]+)/g)].map(
+        ...[...`${ac[2]} ${plain}`.matchAll(/REQ:([a-z0-9-]+)/g)].map(
           (m) => m[1],
         ),
         // Another feature may have a requirement with the same name. Such an
         // example is known to belong elsewhere, so it keeps an empty name.
-        ...[...line.matchAll(/([a-z0-9/-]*)#req:([a-z0-9-]+)/g)].map(
+        ...[...plain.matchAll(/([a-z0-9/-]*)#req:([a-z0-9-]+)/g)].map(
           ([, path, slug]) =>
             [
               '',
