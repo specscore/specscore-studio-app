@@ -63,7 +63,7 @@ jobs:
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment:
       name: production
       url: https://specscore.studio/app/
@@ -160,17 +160,22 @@ jobs:
       # status alone proves nothing: compare the files and open the archive.
       - name: Smoke-test the live site
         if: steps.deploy.outputs.version != ''
+        # Leaves time for the step that says what is live.
+        timeout-minutes: 8
         shell: bash
         env:
           main: ${{ steps.bundle.outputs.main }}
           version: ${{ steps.deploy.outputs.version }}
           site: https://specscore.studio
         run: |
-          get() { curl -sS --fail --compressed --max-time 30 "$@"; }
+          # Every answer must come from the uploaded version. While a switch
+          # spreads, the version before it can still answer.
+          get() {
+            curl -sS --fail --compressed --max-time 30 -D headers.txt "$@" &&
+              tr -d '\r' < headers.txt | grep -i "^x-studio-version: ${version}\$"
+          }
           page_is_live() {
-            get -D headers.txt -o page.html "${site}$1" &&
-              tr -d '\r' < headers.txt | grep -i "^x-studio-version: ${version}\$" &&
-              cmp page.html dist/apps/app/browser/index.html
+            get -o page.html "${site}$1" && cmp page.html dist/apps/app/browser/index.html
           }
           script_is_live() {
             get -o main.js "${site}/app/${main}" && cmp main.js "dist/apps/app/browser/${main}"
@@ -206,4 +211,8 @@ jobs:
         run: |
           live=$(pnpm exec wrangler deployments status --json |
             jq -er '[.versions[] | "\(.version_id) at \(.percentage)%"] | join(", ")') || live='unknown'
-          echo "::error::Live version: ${live}. This run uploaded ${version}. Before it, ${previous} was live. To go back: pnpm exec wrangler versions deploy ${previous}@100 --yes"
+          if [ "$live" = "${previous} at 100%" ]; then
+            echo "::error::The switch did not happen: ${previous} is still live, as before."
+          else
+            echo "::error::Live now: ${live}. This run uploaded ${version}. Before it, ${previous} was live. First run 'pnpm exec wrangler deployments status' and look for newer deploy runs. Only if ${version} is still live and no deploy is running or waiting, go back with 'pnpm exec wrangler versions deploy ${previous}@100'."
+          fi

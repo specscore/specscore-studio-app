@@ -19,7 +19,7 @@ The "Required CI" ruleset requires the check named `Build & Test`. Keep that nam
 
 ### Deploy to Cloudflare
 
-Runs only on a push to `main`, after **Build & Test** has passed, in the `production` environment. One deploy runs at a time, and the others wait in a queue. None is cancelled.
+Runs only on a push to `main`, after **Build & Test** has passed, in the `production` environment. One deploy runs at a time, and up to 100 others wait in a queue. A running deploy is never cancelled.
 
 1. Fails with one sentence if the `CLOUDFLARE_API_TOKEN` secret or the `CLOUDFLARE_ACCOUNT_ID` variable is missing.
 2. Downloads the bundle that **Build & Test** saved and checks that it is complete. It does not build again.
