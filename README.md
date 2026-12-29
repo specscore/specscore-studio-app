@@ -62,7 +62,7 @@ The job needs two values and fails with one sentence when either is missing:
 - `CLOUDFLARE_API_TOKEN`, a secret: a Cloudflare API token made from the "Edit Cloudflare Workers" template, limited to the account that owns the Worker. Everyone with write access to this repository can use it.
 - `CLOUDFLARE_ACCOUNT_ID`, a variable: the ID of that account. It is an identifier, not a secret.
 
-To go back to an earlier version, revert the change on `main`: the revert deploys like any other push. When a deploy fails after its switch, the job names the version that was live before and how to restore it. Restore it only while the failed version is still live and no other deploy is running or waiting, or you would undo a newer one.
+To go back to an earlier version, revert the change on `main`: the revert waits for its turn and deploys like any other push, so it cannot undo a newer deploy. When a deploy fails after its switch, the job names the live version and the one before it.
 
 The Worker (`worker/index.js`) is a thin path-prefix-stripper:
 

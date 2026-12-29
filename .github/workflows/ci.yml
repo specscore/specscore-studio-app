@@ -63,7 +63,7 @@ jobs:
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment:
       name: production
       url: https://specscore.studio/app/
@@ -211,8 +211,4 @@ jobs:
         run: |
           live=$(pnpm exec wrangler deployments status --json |
             jq -er '[.versions[] | "\(.version_id) at \(.percentage)%"] | join(", ")') || live='unknown'
-          if [ "$live" = "${previous} at 100%" ]; then
-            echo "::error::The switch did not happen: ${previous} is still live, as before."
-          else
-            echo "::error::Live now: ${live}. This run uploaded ${version}. Before it, ${previous} was live. First run 'pnpm exec wrangler deployments status' and look for newer deploy runs. Only if ${version} is still live and no deploy is running or waiting, go back with 'pnpm exec wrangler versions deploy ${previous}@100'."
-          fi
+          echo "::error::Live now: ${live}. This run uploaded ${version}. Before it, ${previous} was live. To go back, revert the change on main: the revert waits for its turn like any deploy, so it cannot undo a newer one."
