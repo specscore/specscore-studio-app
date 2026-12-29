@@ -1,11 +1,38 @@
-import { Component, ViewEncapsulation, inject, signal, effect } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  ViewEncapsulation,
+  computed,
+  inject,
+  signal,
+  effect,
+  untracked,
+} from '@angular/core';
+import type { Subscription } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { AuthService } from '@/app/core/services/auth.service';
-import { GitHubService, GitHubApiError } from '@/app/core/services/github.service';
+import {
+  GitHubService,
+  GitHubApiError,
+} from '@/app/core/services/github.service';
 import { UrlSchemeCoordinatesService } from '@/app/core/routing/url-scheme.guard';
 import { inferRefFromReferrer } from '@/app/core/routing/referer-ref-inference';
+import {
+  PublicRepoError,
+  PublicRepoService,
+} from '@/app/core/public-repo/public-repo.service';
+import type { RepoArchive } from '@/app/core/public-repo/tar';
+import { RulePage, type PublicFile } from './rule-page';
 
-type PageState = 'loading' | 'loaded' | 'no_readme' | 'not_authenticated' | 'error' | 'handle_unresolved';
+type PageState =
+  | 'loading'
+  | 'loaded'
+  | 'public'
+  | 'unsupported_forge'
+  | 'no_readme'
+  | 'not_authenticated'
+  | 'error'
+  | 'handle_unresolved';
 
 /** Treat a path as a file (not a directory) iff its last segment contains a
  *  dot — heuristic for "has a file extension". Bare paths (no segment) and
@@ -16,10 +43,21 @@ function isFilePath(path: string): boolean {
   return lastSegment.includes('.');
 }
 
+/** Show files other than Markdown as code. */
+function asMarkdown(path: string, text: string): string {
+  if (/\.(md|markdown)$/i.test(path)) return text;
+  const longest = Math.max(
+    2,
+    ...(text.match(/`+/g) ?? []).map((run) => run.length),
+  );
+  const fence = '`'.repeat(longest + 1);
+  return `${fence}\n${text}\n${fence}`;
+}
+
 @Component({
   selector: 'app-project-page',
   standalone: true,
-  imports: [ButtonModule],
+  imports: [ButtonModule, RulePage],
   encapsulation: ViewEncapsulation.None,
   // data-op exposes the Studio operation mode in a way that's observable from
   // Playwright/CSS without coupling to internal state — see
@@ -35,10 +73,49 @@ function isFilePath(path: string): boolean {
         <div class="card">
           <div class="flex flex-col items-center gap-4 p-8 text-center">
             <i class="pi pi-github text-4xl text-muted-color"></i>
-            <p class="text-xl font-semibold m-0"><button type="button" class="text-primary cursor-pointer underline bg-transparent border-0 p-0" (click)="signInWithGitHub()">Sign in with GitHub</button> to view project content</p>
-            <p class="text-muted-color m-0">Connect your GitHub account to browse project README files.</p>
+            <p class="text-xl font-semibold m-0">
+              <button
+                type="button"
+                class="text-primary cursor-pointer underline bg-transparent border-0 p-0"
+                (click)="signInWithGitHub()"
+              >
+                Sign in with GitHub
+              </button>
+              to look further
+            </p>
+            <p class="text-muted-color m-0">
+              We could not find this publicly. It may be private, misspelled or
+              missing.
+            </p>
+            @if (signedInOtherwise()) {
+              <p class="text-muted-color m-0">
+                You are signed in, but not with GitHub in this tab.
+              </p>
+            }
+            @if (signInError()) {
+              <p role="alert" class="m-0">{{ signInError() }}</p>
+            }
           </div>
         </div>
+      }
+      @case ('unsupported_forge') {
+        <div class="card" data-testid="unsupported-forge">
+          <div class="flex flex-col items-center gap-4 p-8 text-center">
+            <p class="text-xl font-semibold m-0">
+              Studio can read GitHub repositories only
+            </p>
+            <p class="m-0">
+              <a class="underline text-primary break-all" [href]="forgeUrl()">{{
+                forgeUrl()
+              }}</a>
+            </p>
+          </div>
+        </div>
+      }
+      @case ('public') {
+        @if (publicFile(); as file) {
+          <app-rule-page [file]="file" [op]="op()" />
+        }
       }
       @case ('loading') {
         <div class="card">
@@ -52,6 +129,7 @@ function isFilePath(path: string): boolean {
           <div class="flex flex-col items-center gap-4 p-8 text-center">
             <i class="pi pi-exclamation-triangle text-4xl text-orange-500"></i>
             <p class="text-xl font-semibold m-0">{{ errorMessage() }}</p>
+            <p-button label="Try again" (onClick)="refreshReadme()" />
           </div>
         </div>
       }
@@ -59,16 +137,35 @@ function isFilePath(path: string): boolean {
         <div class="card">
           <div class="flex flex-col items-center gap-4 p-8 text-center">
             <i class="pi pi-file text-4xl text-muted-color"></i>
-            <p class="text-xl font-semibold m-0">{{ displayPath() || 'README' }}</p>
-            <p class="text-muted-color m-0">No README.md found at this location.</p>
+            <p class="text-xl font-semibold m-0">
+              {{ displayPath() || 'README' }}
+            </p>
+            <p class="text-muted-color m-0">
+              @if (needsAccount()) {
+                Your GitHub account cannot open this, or it does not exist.
+                Studio asks GitHub only for your public profile, so a private
+                repository can stay hidden.
+              } @else {
+                Nothing was found at this location.
+              }
+            </p>
           </div>
         </div>
       }
       @case ('loaded') {
         <div class="card p-6">
           <div class="flex items-center justify-between mb-4">
-            <span class="text-xl font-semibold">{{ displayPath() || 'README' }}</span>
-            <p-button icon="pi pi-refresh" [text]="true" severity="secondary" size="small" (onClick)="refreshReadme()" [loading]="refreshing()" />
+            <span class="text-xl font-semibold">{{
+              displayPath() || 'README'
+            }}</span>
+            <p-button
+              icon="pi pi-refresh"
+              [text]="true"
+              severity="secondary"
+              size="small"
+              (onClick)="refreshReadme()"
+              [loading]="refreshing()"
+            />
           </div>
           <div class="markdown-body" [innerHTML]="readmeHtml()"></div>
         </div>
@@ -79,37 +176,44 @@ function isFilePath(path: string): boolean {
             <i class="pi pi-at text-4xl text-muted-color"></i>
             <p class="text-xl font-semibold m-0">{{ handleLabel() }}</p>
             <p class="text-muted-color m-0">
-              Handle resolution is coming soon. The handle namespace is
-              reserved in the URL contract; mapping handles to forge
-              repositories will arrive in a follow-up feature.
+              Handle resolution is coming soon. The handle namespace is reserved
+              in the URL contract; mapping handles to forge repositories will
+              arrive in a follow-up feature.
             </p>
           </div>
         </div>
       }
     }
   `,
-  styles: [`
-    @import 'github-markdown-css/github-markdown-light.css';
+  styles: [
+    `
+      @import 'github-markdown-css/github-markdown-light.css';
 
-    app-project-page {
-      display: block;
-    }
-    app-project-page .markdown-body {
-      background: transparent;
-      color: inherit;
-    }
-  `]
+      app-project-page {
+        display: block;
+      }
+      app-project-page .markdown-body {
+        background: transparent;
+        color: inherit;
+      }
+    `,
+  ],
 })
-export class ProjectPage {
+export class ProjectPage implements OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly githubService = inject(GitHubService);
+  private readonly publicRepos = inject(PublicRepoService);
   private readonly urlScheme = inject(UrlSchemeCoordinatesService);
 
   state = signal<PageState>('loading');
   readmeHtml = signal('');
+  publicFile = signal<PublicFile | null>(null);
   errorMessage = signal('');
+  signInError = signal('');
   refreshing = signal(false);
   handleLabel = signal('');
+  /** Address of the project on a forge that Studio cannot read yet. */
+  forgeUrl = signal('');
   /** Current operation mode (e.g. 'read', 'explore', 'edit'). Exposed on
    *  the host element as data-op for observable mode-switching per AC. */
   op = signal<string>('read');
@@ -119,42 +223,77 @@ export class ProjectPage {
   page = signal<string>('');
   /** The artifact path being rendered, for display in the card header. */
   displayPath = signal<string>('');
+  /** The visitor is signed in, but not with GitHub. */
+  readonly signedInOtherwise = computed(() =>
+    this.authService.isAuthenticated(),
+  );
 
   private owner = '';
   private repo = '';
   private path = '';
   private ref: string | undefined;
+  /** Set once GitHub reports that the content is not public. */
+  readonly needsAccount = signal(false);
   /** Cache key for the most-recent successful coordinate apply, so the
    *  reactive effect can skip re-fetching when only ?op/#page changed
    *  (same underlying content). */
   private lastLoadKey: string | null = null;
+  /** Only the newest load may change the page. */
+  private generation = 0;
+  private privateLoad: Subscription | undefined;
 
   constructor() {
-    // Reactive effect: re-runs whenever auth state changes OR the
-    // UrlSchemeCoordinatesService signal updates. The guard updates that
-    // signal on every URL change (canonical routes use
-    // runGuardsAndResolvers:'always'), so navigating between paths within
-    // the same project URL re-fetches content even though Angular reuses
-    // this ProjectPage instance.
+    // Reactive effect: re-runs whenever the UrlSchemeCoordinatesService
+    // signal updates. The guard updates that signal on every URL change
+    // (canonical routes use runGuardsAndResolvers:'always'), so navigating
+    // between paths within the same project URL re-fetches content even
+    // though Angular reuses this ProjectPage instance.
     effect(() => {
-      if (!this.authService.authReady()) return;
       const coords = this.urlScheme.coordinates();
-      this.applyCoordinates(coords);
+      untracked(() => this.applyCoordinates(coords));
+    });
+    // Public content never waits for the sign-in state. Private content
+    // follows the GitHub credential, and disappears with it.
+    effect(() => {
+      if (!this.needsAccount() || !this.authService.authReady()) return;
+      const credential = this.authService.githubCredential();
+      untracked(() => {
+        this.readmeHtml.set('');
+        if (credential) {
+          this.loadContent(false);
+          return;
+        }
+        this.begin();
+        this.refreshing.set(false);
+        this.state.set('not_authenticated');
+      });
     });
   }
 
-  private applyCoordinates(coords: ReturnType<UrlSchemeCoordinatesService['coordinates']>) {
-    if (!this.authService.isAuthenticated()) {
-      this.state.set('not_authenticated');
-      return;
-    }
+  ngOnDestroy(): void {
+    this.begin();
+  }
 
+  /** specscore:implements feature/public-rule-page#req:private-stays-private
+   *  Start a load. Everything still on its way for an older one is ignored. */
+  private begin(): () => boolean {
+    const generation = ++this.generation;
+    this.privateLoad?.unsubscribe();
+    return () => generation === this.generation;
+  }
+
+  private applyCoordinates(
+    coords: ReturnType<UrlSchemeCoordinatesService['coordinates']>,
+  ) {
     // ProjectPage consumes parsed coordinates produced by urlSchemeGuard
     // (plan studio-url-scheme). The canonical URL contract is the only
     // supported input — no legacy `?id=` fallback exists.
     if (!coords) {
+      this.begin();
       this.state.set('error');
-      this.errorMessage.set('This page must be opened from a canonical project URL.');
+      this.errorMessage.set(
+        'This page must be opened from a canonical project URL.',
+      );
       return;
     }
 
@@ -175,9 +314,32 @@ export class ProjectPage {
       this.repo = coords.repo;
       this.path = coords.path;
       this.displayPath.set(coords.path);
-      this.ref = coords.ref ?? this.inferAndPersistRef();
-      this.state.set('loading');
-      this.loadContent(false);
+      this.ref = coords.ref;
+      if (!this.ref) {
+        const inferred = this.inferAndPersistRef();
+        if (inferred) {
+          // The sidebar reads the same coordinates, so it keeps the version.
+          this.lastLoadKey = null;
+          this.urlScheme.set({ ...coords, ref: inferred });
+          return;
+        }
+      }
+      this.needsAccount.set(false);
+      this.signInError.set('');
+      this.readmeHtml.set('');
+      this.publicFile.set(null);
+      if (coords.git_host === 'github.com') {
+        this.state.set('loading');
+        void this.loadPublic(false);
+        return;
+      }
+      // specscore:implements feature/public-rule-page#req:github-only
+      // The same owner and repository on GitHub would be another project.
+      this.begin();
+      this.forgeUrl.set(
+        `https://${coords.git_host}/${encodeURIComponent(coords.org)}/${encodeURIComponent(coords.repo)}`,
+      );
+      this.state.set('unsupported_forge');
       return;
     }
 
@@ -187,21 +349,29 @@ export class ProjectPage {
     const handleKey = `handle:${coords.handle}/${coords.path}`;
     if (handleKey === this.lastLoadKey) return;
     this.lastLoadKey = handleKey;
-    this.handleLabel.set(`~${coords.handle}${coords.path ? '/' + coords.path : ''}`);
+    this.begin();
+    this.needsAccount.set(false);
+    this.handleLabel.set(
+      `~${coords.handle}${coords.path ? '/' + coords.path : ''}`,
+    );
     this.state.set('handle_unresolved');
   }
 
   refreshReadme() {
     this.refreshing.set(true);
-    this.loadContent(true);
+    if (this.needsAccount()) this.loadContent(true);
+    else void this.loadPublic(true);
   }
 
   async signInWithGitHub() {
-    await this.authService.signInWithGitHub();
-    // Force the next applyCoordinates() to re-fetch even if the URL hasn't
-    // changed (auth just transitioned, content might now be accessible).
-    this.lastLoadKey = null;
-    this.applyCoordinates(this.urlScheme.coordinates());
+    this.signInError.set('');
+    try {
+      // The credential effect loads private content once this has finished.
+      await this.authService.signInWithGitHub();
+    } catch (error) {
+      console.error(error);
+      this.signInError.set('Signing in did not finish. Please try again.');
+    }
   }
 
   /**
@@ -228,7 +398,8 @@ export class ProjectPage {
    * from an unrecognized forge.
    */
   private inferAndPersistRef(): string | undefined {
-    if (typeof document === 'undefined' || typeof window === 'undefined') return undefined;
+    if (typeof document === 'undefined' || typeof window === 'undefined')
+      return undefined;
     const inferred = inferRefFromReferrer(document.referrer);
     if (!inferred) return undefined;
     const url = new URL(window.location.href);
@@ -237,39 +408,143 @@ export class ProjectPage {
     return inferred;
   }
 
+  /** Files that can answer for this path, best first. */
+  private candidates(): string[] {
+    if (!this.path) return ['README.md', 'readme.md', 'Readme.md'];
+    return isFilePath(this.path) ? [this.path] : [`${this.path}/README.md`];
+  }
+
   /**
-   * Load the README/artifact content based on the current path:
+   * Read the page without an account. Ask for one only when GitHub says the
+   * content is not public.
+   * specscore:implements feature/public-rule-page#req:exact-version
+   */
+  private async loadPublic(fresh: boolean): Promise<void> {
+    const current = this.begin();
+    const { owner, repo, ref } = this;
+    const candidates = this.candidates();
+    const show = (path: string, text: string, archive?: RepoArchive) => {
+      this.publicFile.set({
+        owner,
+        repo,
+        path,
+        markdown: asMarkdown(path, text),
+        commit: archive?.commit ?? '',
+        ref,
+        files: archive?.files ?? new Map(),
+      });
+      this.state.set('public');
+    };
+    try {
+      let archive: RepoArchive | undefined;
+      try {
+        archive = await this.publicRepos.load(owner, repo, ref, fresh);
+      } catch (error) {
+        if (
+          !(error instanceof PublicRepoError) ||
+          error.code === 'not_found' ||
+          error.code === 'invalid'
+        )
+          throw error;
+      }
+      if (!current()) return;
+      // Without the archive, every possible name has to be tried.
+      const paths = archive
+        ? candidates
+            .filter(
+              (name) => archive.files.has(name) || archive.skipped.has(name),
+            )
+            .slice(0, 1)
+        : candidates;
+      for (const path of paths) {
+        const bytes = archive?.files.get(path);
+        try {
+          const text = bytes
+            ? new TextDecoder().decode(bytes)
+            : await this.publicRepos.loadFile(
+                owner,
+                repo,
+                path,
+                archive?.commit ?? ref,
+              );
+          if (current()) show(path, text, archive);
+          return;
+        } catch (error) {
+          if (!(error instanceof PublicRepoError) || error.code !== 'not_found')
+            throw error;
+          if (!current()) return;
+        }
+      }
+      // The repository is public. Only this file is missing.
+      this.state.set('no_readme');
+    } catch (error) {
+      if (!current()) return;
+      const code =
+        error instanceof PublicRepoError ? error.code : 'unavailable';
+      if (code === 'not_found') {
+        this.needsAccount.set(true);
+        return;
+      }
+      console.error(error);
+      this.errorMessage.set(
+        code === 'invalid'
+          ? 'This link names a version that cannot exist.'
+          : code === 'too_large'
+            ? 'This file is too large to show here.'
+            : 'Could not load this page from GitHub.',
+      );
+      this.state.set('error');
+    } finally {
+      if (current()) this.refreshing.set(false);
+    }
+  }
+
+  /**
+   * Load private content with the visitor's GitHub credential:
    *   - Empty path → fetch the repository's root README (GitHub /readme endpoint).
    *   - Path looks like a file (last segment has a dot) → fetch the file directly.
    *   - Otherwise (path looks like a directory) → fetch `{path}/README.md`.
-   *
-   * Wraps the existing GitHubService methods; ref pinning flows through to
-   * either path (default branch when undefined per REQ:ref-defaults-to-head).
    */
   private loadContent(skipCache: boolean) {
-    const observable = this.path === ''
-      ? this.githubService.fetchReadmeHtml(this.owner, this.repo, skipCache, this.ref)
-      : isFilePath(this.path)
-        ? this.githubService.fetchFileHtml(this.owner, this.repo, this.path, skipCache)
-        : this.githubService.fetchFileHtml(this.owner, this.repo, `${this.path}/README.md`, skipCache);
+    const current = this.begin();
+    if (!skipCache) this.state.set('loading');
+    const path = this.candidates()[0];
+    const content = this.path
+      ? this.githubService.fetchFileHtml(
+          this.owner,
+          this.repo,
+          path,
+          skipCache,
+          this.ref,
+        )
+      : this.githubService.fetchReadmeHtml(
+          this.owner,
+          this.repo,
+          skipCache,
+          this.ref,
+        );
 
-    observable.subscribe({
+    this.privateLoad = content.subscribe({
       next: (html) => {
+        if (!current()) return;
         this.readmeHtml.set(html);
         this.state.set('loaded');
         this.refreshing.set(false);
       },
       error: (err) => {
+        if (!current()) return;
         this.refreshing.set(false);
         if (err instanceof GitHubApiError && err.code === 'not_found') {
           this.state.set('no_readme');
-        } else if (err instanceof GitHubApiError) {
-          this.errorMessage.set(err.message);
-          this.state.set('error');
-        } else {
-          this.errorMessage.set('Failed to load README.');
-          this.state.set('error');
+          return;
         }
+        console.error(err);
+        this.errorMessage.set(
+          err instanceof GitHubApiError
+            ? err.message
+            : 'Failed to load README.',
+        );
+        this.state.set('error');
       },
     });
   }

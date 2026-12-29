@@ -1,0 +1,73 @@
+import { expect, test } from '@playwright/test';
+import { gzipSync } from 'node:zlib';
+
+/** Kept apart, so that tools do not take the samples for real references. */
+const MARK = 'specscore';
+
+const COMMIT = 'c'.repeat(40);
+const LONG =
+  'a-very-long-requirement-name-without-any-natural-place-to-break-a-line';
+
+function entry(name: string, body: string, type = '0'): Buffer {
+  const data = Buffer.from(body);
+  const header = Buffer.alloc(512);
+  header.write(name, 0);
+  header.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124);
+  header.write('        ', 148);
+  header.write(type, 156);
+  const sum = header.reduce((total, byte) => total + byte, 0);
+  header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+  return Buffer.concat([
+    header,
+    data,
+    Buffer.alloc((512 - (data.length % 512)) % 512),
+  ]);
+}
+
+const archive = gzipSync(
+  Buffer.concat([
+    entry('pax_global_header', `52 comment=${COMMIT}\n`, 'g'),
+    entry(
+      'farm-HEAD/spec/features/farm/README.md',
+      `# Feature: Farm${'x'.repeat(60)}\n\n**Status:** Implementing\n\n## Summary\n\nEarn one extra resource.\n\n#### REQ: ${LONG}\n\nPay one wood.\n\n### AC: pays (verifies REQ:${LONG})\n\n**Given** a farm\n`,
+    ),
+    entry(
+      'farm-HEAD/pack/farm.star',
+      `# ${MARK}:implements feature/farm#req:${LONG}\nCOST = "${'wood '.repeat(60)}"\n`,
+    ),
+    entry(
+      'farm-HEAD/pack/Farm.lean',
+      `-- ${MARK}:formalizes feature/farm#req:${LONG}\ntheorem pays : True := trivial\n`,
+    ),
+    Buffer.alloc(1024),
+  ]),
+);
+
+// specscore:verifies feature/public-rule-page#ac:farm-signed-out
+// specscore:verifies feature/public-rule-page#ac:phone
+test('a signed-out visitor reads a rule on a small phone', async ({ page }) => {
+  const hosts = new Set<string>();
+  page.on('request', (request) => hosts.add(new URL(request.url()).host));
+  await page.route('**/app/api/archive/ana/farm', (route) =>
+    route.fulfill({ body: archive }),
+  );
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/app/github.com/ana/farm/spec/features/farm');
+
+  const rule = page.locator(`[data-requirement="${LONG}"]`);
+  await expect(rule.getByRole('heading', { name: 'Code' })).toBeVisible();
+  await expect(
+    rule.getByRole('heading', { name: 'Formal model' }),
+  ).toBeVisible();
+  await expect(rule.locator('[data-example=pays]')).toContainText('a farm');
+  await expect(page.getByTestId('commit')).toHaveText(COMMIT.slice(0, 7));
+
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  const code = rule.getByRole('region').first();
+  expect(
+    await code.evaluate((pane) => pane.scrollWidth > pane.clientWidth),
+  ).toBe(true);
+  expect([...hosts]).not.toContain('api.github.com');
+});
