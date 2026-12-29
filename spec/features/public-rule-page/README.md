@@ -23,11 +23,11 @@ A player opens a shared game rule and wants to know how it works. GitHub shows i
 
 #### REQ: public-without-sign-in
 
-For a repository on `github.com`, try to read it as public first, whether or not the visitor is signed in. Ask for a sign-in only when GitHub reports that the repository or version cannot be found publicly, and say that it may be private, misspelled or missing. A visitor signed in with GitHub then continues with the private path in [Project page](../project-page/README.md). An account without a GitHub credential is asked to connect one.
+For a repository on `github.com`, try to read it as public first, whether or not the visitor is signed in. Ask for a sign-in only when GitHub reports that the repository or version cannot be found publicly, and say that it may be private, misspelled or missing. A visitor signed in with GitHub then continues with the private path in [Project page](../project-page/README.md). An account without a GitHub credential is asked to connect one. When GitHub does not show the content to that credential, say that the account may lack access.
 
 #### REQ: private-stays-private
 
-Private content belongs to the GitHub credential that read it. Remove it from the page, the sidebar and memory when that credential changes or ends, and ignore answers that arrive later.
+A GitHub credential belongs to the account it was given to and is not used for another account, also when the account changes in another tab. Private content belongs to the credential that read it. Remove it from the page, the sidebar and memory when that credential changes or ends, and ignore answers that arrive later.
 
 #### REQ: github-only
 
@@ -49,15 +49,23 @@ When the archive is too large or unavailable, show the requested file alone, up 
 
 #### REQ: linked-sources
 
-On `spec/features/{slug}`, show each `REQ` with the blocks whose comments point to it: `specscore:implements` as code, `specscore:formalizes` as the formal model and `specscore:verifies` as tests. A block runs from its comment to the next SpecsCore comment in that file. Show its file, lines and a link to those lines on GitHub at the shown commit. Shorten long blocks, with a control to show the rest. Show at most 40 blocks for one requirement. Say when a requirement has no linked code, even if it has a model or tests.
+On `spec/features/{slug}`, show each `REQ` with the blocks whose comments point to it: `specscore:implements` as code, `specscore:formalizes` as the formal model and `specscore:verifies` as tests. A block runs from its comment to the next SpecsCore comment in that file. Show its file, lines and a link to those lines on GitHub at the shown commit. Shorten long blocks, with a control to show the rest. Show at most 40 blocks of each kind for one requirement. Say when a requirement has no linked code, even if it has a model or tests.
+
+#### REQ: three-columns
+
+Show each requirement beside its code, in two columns. When a formal model is linked, offer a *Show the proof* button that adds the model as a third column for that requirement, and hides it again. Keep proofs closed at first. Say in the open column that the proof is about the model and that Studio does not run it.
+
+Name a column after its language when it has only one, such as Lean or Starlark. Show real line numbers. On a middle-sized screen put the open proof below the other two. On a small one put all parts below each other: the specification, the code, then the proof.
+
+Match whole requirements only. A row says that its parts are linked, not that single lines or steps correspond. Nothing could check such smaller matches.
 
 #### REQ: examples-with-requirement
 
-Show an acceptance criterion under the requirement it verifies. Use its `(verifies REQ:…)` list or its **Requirements:** line, or the same name when it has neither. List the others under *More examples*.
+Show an acceptance criterion under the requirement it verifies. Use its `(verifies REQ:…)` list or its **Requirements:** line, or the same name when it has neither. List the others, and examples of another feature's requirements, under *More examples*.
 
 #### REQ: explain-in-place
 
-Explain in one sentence what code, a formal model and tests are for, the first time each appears. State that a proof is about the model, and that a separate comparison connects it to the code.
+Explain in one sentence what code, a formal model and tests are for, where each appears. State that a proof is about the model and not about the code itself.
 
 #### REQ: exact-version
 
@@ -87,7 +95,18 @@ At 320 CSS pixels the page has no sideways scrolling. Long code lines scroll ins
 Scenario: a player reads the Farm rule without an account
 **Given** a visitor who is not signed in
 **When** they open `/app/github.com/sneat-games/hextlers-ext-farm/spec/features/farm`
-**Then** the page shows the Farm requirements, each beside its Starlark, Lean and Go blocks and its example, and the exact commit, without a request to GitHub's API
+**Then** the page shows the Farm requirements, each beside its Starlark and with its example, and the exact commit, without a request to GitHub's API
+**And** they can open the Lean proof and the Go tests of each requirement
+
+### AC: three-columns (verifies REQ:three-columns)
+
+Scenario: a visitor opens a proof
+**Given** a requirement with linked Lean and Starlark
+**When** its page opens at 1600 pixels
+**Then** the specification and the Starlark stand beside each other and no Lean is shown
+**When** the visitor presses *Show the proof*
+**Then** the Lean model stands beside them as a third column, and pressing again hides it
+**And** at 320 pixels the open parts stand below each other without sideways scrolling
 
 ### AC: private-or-missing (verifies REQ:public-without-sign-in)
 

@@ -2,7 +2,13 @@
 // specscore:implements feature/public-rule-page#req:public-without-sign-in
 // specscore:implements feature/public-rule-page#req:large-repositories
 import { Injectable } from '@angular/core';
-import { ArchiveTooLarge, gunzip, readTar, type RepoArchive } from './tar';
+import {
+  ARCHIVE_LIMITS,
+  ArchiveTooLarge,
+  gunzip,
+  readTar,
+  type RepoArchive,
+} from './tar';
 import { validRef } from './version';
 
 export type PublicRepoProblem =
@@ -16,7 +22,8 @@ export class PublicRepoError extends Error {
 
 const TTL = 5 * 60 * 1000;
 const KEPT_ARCHIVES = 4;
-const KEPT_BYTES = 40 * 1024 * 1024;
+/** As much as one archive may unpack to. */
+const KEPT_BYTES = ARCHIVE_LIMITS.unpacked;
 const FILE_LIMIT = 1024 * 1024;
 
 interface Load {
@@ -37,6 +44,7 @@ export class PublicRepoService {
     ref?: string,
     fresh = false,
   ): Promise<RepoArchive> {
+    this.forget();
     const key = `${owner}/${repo}@${ref ?? ''}`;
     const known = this.loads.get(key);
     if (known && !fresh && Date.now() - known.at < TTL) return known.archive;
@@ -69,7 +77,7 @@ export class PublicRepoService {
     let bytes = done.reduce((sum, [, load]) => sum + (load.bytes ?? 0), 0);
     for (const [key, load] of done) {
       const fits = count <= KEPT_ARCHIVES && bytes <= KEPT_BYTES;
-      if (count === 1 || (fits && Date.now() - load.at < TTL)) continue;
+      if (fits && Date.now() - load.at < TTL) continue;
       this.loads.delete(key);
       count--;
       bytes -= load.bytes ?? 0;

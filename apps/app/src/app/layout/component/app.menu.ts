@@ -64,6 +64,15 @@ export class AppMenu implements OnInit {
                 this.updateMenu();
             });
         });
+        // A version found after the navigation changes the address as well.
+        effect(() => {
+            this.urlScheme.coordinates();
+            untracked(() => this.updateMenu());
+        });
+    }
+
+    private projectKey(coords: PathCoordinates): string {
+        return `/${coords.git_host}/${coords.org}/${coords.repo}@${coords.ref ?? ''}`;
     }
 
     private resetChildren() {
@@ -143,7 +152,7 @@ export class AppMenu implements OnInit {
     private buildProjectMenu(coords: PathCoordinates): MenuItem[] {
         const projectRoot = `/${coords.git_host}/${coords.org}/${coords.repo}`;
         // Another version can have other specifications.
-        const projectKey = `${projectRoot}@${coords.ref ?? ''}`;
+        const projectKey = this.projectKey(coords);
 
         if (projectKey !== this.lastProjectKey) {
             this.lastProjectKey = projectKey;
@@ -309,6 +318,8 @@ export class AppMenu implements OnInit {
      * arriving later propagates up automatically.
      */
     private loadChildren(dirPath: string, coords: PathCoordinates) {
+        // A load that was queued for an earlier version must not fill this one.
+        if (this.projectKey(coords) !== this.lastProjectKey) return;
         if (this.specChildrenCache.has(dirPath) || this.loadingPaths.has(dirPath)) return;
 
         // Only GitHub can be read today. The same names on another forge are

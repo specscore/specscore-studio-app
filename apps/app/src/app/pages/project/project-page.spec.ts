@@ -1,10 +1,13 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ProjectPage } from './project-page';
 import { AuthService } from '@/app/core/services/auth.service';
-import { GitHubService } from '@/app/core/services/github.service';
+import {
+  GitHubApiError,
+  GitHubService,
+} from '@/app/core/services/github.service';
 import { UrlSchemeCoordinatesService } from '@/app/core/routing/url-scheme.guard';
 import {
   PublicRepoError,
@@ -51,7 +54,7 @@ function setup() {
       { provide: PublicRepoService, useValue: repos },
       {
         provide: UrlSchemeCoordinatesService,
-        useValue: { coordinates: coords },
+        useValue: { coordinates: coords, set: (c: unknown) => coords.set(c) },
       },
     ],
   });
@@ -193,7 +196,7 @@ describe('ProjectPage', () => {
     await t.settle();
     t.loads[0].resolve({ ...archive(''), files: new Map() });
     await t.settle();
-    expect(t.text()).toContain('No README.md found');
+    expect(t.text()).toContain('Nothing was found at this location.');
     t.go({ ref: 'a..b' });
     await t.settle();
     t.loads[1].reject(new PublicRepoError('invalid'));
@@ -205,5 +208,58 @@ describe('ProjectPage', () => {
     t.loads[2].reject(new PublicRepoError('unavailable'));
     await t.settle();
     expect(t.text()).toContain('Could not load this page from GitHub.');
+  });
+
+  it('shares an inferred version with the sidebar', async () => {
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue(
+      'https://github.com/ana/rule/blob/v7/README.md',
+    );
+    const t = setup();
+    await t.settle();
+    expect(t.loads.map((l) => l.ref)).toEqual(['v7']);
+    expect(
+      (
+        TestBed.inject(UrlSchemeCoordinatesService).coordinates() as {
+          ref?: string;
+        }
+      ).ref,
+    ).toBe('v7');
+  });
+
+  it('tells a missing file from a hidden repository', async () => {
+    const t = setup();
+    t.repos.loadFile.mockRejectedValue(new PublicRepoError('not_found'));
+    await t.settle();
+    t.loads[0].reject(new PublicRepoError('too_large'));
+    await t.settle();
+    expect(t.text()).toContain('Nothing was found at this location.');
+    expect(t.text()).not.toContain('Sign in');
+  });
+
+  it('explains what a connected GitHub account cannot open', async () => {
+    const t = setup();
+    t.github.fetchReadmeHtml.mockReturnValue(
+      throwError(() => new GitHubApiError('not_found', 'x')),
+    );
+    t.user.set(true);
+    t.token.set('alice');
+    await t.settle();
+    t.loads[0].reject(new PublicRepoError('not_found'));
+    await t.settle();
+    expect(t.text()).toContain('Your GitHub account cannot open this');
+  });
+
+  it('tries every README name when the archive is too large', async () => {
+    const t = setup();
+    t.repos.loadFile.mockImplementation(
+      async (_o: string, _r: string, path: string) => {
+        if (path === 'readme.md') return 'Small letters';
+        throw new PublicRepoError('not_found');
+      },
+    );
+    await t.settle();
+    t.loads[0].reject(new PublicRepoError('too_large'));
+    await t.settle();
+    expect(t.text()).toContain('Small letters');
   });
 });

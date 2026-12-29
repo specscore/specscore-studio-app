@@ -24,6 +24,8 @@ import { UserRecord } from '@/app/core/models/user-record.model';
  * forces re-sign-in to recover the token.
  */
 const GITHUB_TOKEN_STORAGE_KEY = 'github.access_token';
+/** Account that the stored token was given to. */
+const GITHUB_TOKEN_UID_STORAGE_KEY = 'github.access_token.uid';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService implements OnDestroy {
@@ -53,6 +55,11 @@ export class AuthService implements OnDestroy {
     typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(GITHUB_TOKEN_STORAGE_KEY) : null,
   );
   readonly githubAccessToken = this._githubAccessToken.asReadonly();
+  /** Signing out and in again in another tab changes the account here too,
+   *  while this tab still holds the earlier token. */
+  private readonly githubTokenUid = signal<string | null>(
+    typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(GITHUB_TOKEN_UID_STORAGE_KEY) : null,
+  );
 
   readonly user$ = new Observable<User | null>((subscriber) => {
     this.unsubscribe = onAuthStateChanged(
@@ -71,9 +78,13 @@ export class AuthService implements OnDestroy {
   readonly isAuthenticated = computed(() => this.user() !== null);
   /**
    * Token to read private repositories with. Null for a visitor who signed in
-   * another way, or whose token is gone after a browser restart.
+   * another way, whose token is gone after a browser restart, or who is not
+   * the account that the token was given to.
    */
-  readonly githubCredential = computed(() => (this.isAuthenticated() ? this.githubAccessToken() : null));
+  readonly githubCredential = computed(() => {
+    const uid = this.user()?.uid;
+    return uid !== undefined && uid === this.githubTokenUid() ? this.githubAccessToken() : null;
+  });
 
   async signInWithGitHub(): Promise<void> {
     const result = await signInWithPopup(this.auth, new GithubAuthProvider());
@@ -86,7 +97,9 @@ export class AuthService implements OnDestroy {
     const token = credential?.accessToken ?? null;
     if (token) {
       this._githubAccessToken.set(token);
+      this.githubTokenUid.set(result.user.uid);
       sessionStorage.setItem(GITHUB_TOKEN_STORAGE_KEY, token);
+      sessionStorage.setItem(GITHUB_TOKEN_UID_STORAGE_KEY, result.user.uid);
     }
     void this.syncCurrentUser();
   }
@@ -108,7 +121,9 @@ export class AuthService implements OnDestroy {
 
   async signOut(): Promise<void> {
     this._githubAccessToken.set(null);
+    this.githubTokenUid.set(null);
     sessionStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(GITHUB_TOKEN_UID_STORAGE_KEY);
     await signOut(this.auth);
   }
 

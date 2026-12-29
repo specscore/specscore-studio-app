@@ -22,6 +22,10 @@ test('builds a fixed-host address from validated names', () => {
     'https://codeload.github.com/ana/rule/tar.gz/feature/x',
   );
   assert.equal(
+    url('ana/rule?ref=foo./bar'),
+    'https://codeload.github.com/ana/rule/tar.gz/foo./bar',
+  );
+  assert.equal(
     url('ana/rule?ref=v1.2.0'),
     'https://codeload.github.com/ana/rule/tar.gz/v1.2.0',
   );
