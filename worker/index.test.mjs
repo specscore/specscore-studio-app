@@ -184,3 +184,18 @@ test('serves the app for other addresses', async () => {
   assert.equal(await answer.text(), '/github.com/a/b');
   assert.equal((await worker.fetch(new Request(at('a/b')), env)).status, 403);
 });
+
+test('names the version that answers', async () => {
+  const ASSETS = { fetch: async () => new Response('page') };
+  const ask = (path, env) =>
+    worker.fetch(new Request(`https://specscore.studio${path}`), {
+      ASSETS,
+      ...env,
+    });
+  for (const path of ['/app/', '/app/x', '/app/api/archive/a']) {
+    const answer = await ask(path, { VERSION: { id: 'v-1' } });
+    assert.equal(answer.headers.get('x-studio-version'), 'v-1');
+    assert.equal(answer.headers.get('referrer-policy'), 'strict-origin');
+  }
+  assert.equal((await ask('/app/')).headers.has('x-studio-version'), false);
+});

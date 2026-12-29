@@ -51,7 +51,7 @@ Before sign-in works locally, fill in real Firebase credentials in `apps/app/src
 
 ## Deploy
 
-The newest commit on `main` deploys to production from GitHub Actions once its `Build & Test` job has passed. In [`.github/workflows/ci.yml`](.github/workflows/ci.yml), the `Deploy to Cloudflare` job uploads the bundle that job built and tested as a new version of the `specscore-studio-app` Worker, makes it live, and then compares the live site with the bundle. A commit that is no longer the newest is skipped. Pull requests never deploy.
+A commit on `main` can deploy to production from GitHub Actions after its `Build & Test` job has passed. In [`.github/workflows/ci.yml`](.github/workflows/ci.yml), the `Deploy to Cloudflare` job uploads the bundle that job built and tested as a new version of the `specscore-studio-app` Worker, makes it live, and then compares the live site with the bundle. A commit that is no longer the newest in its turn is skipped. Only a green `Deploy to Cloudflare` job without a "Not deployed" notice means that the commit is live. Pull requests never deploy.
 
 The job does not change routes. After editing `routes` in `wrangler.jsonc`, run `pnpm exec wrangler triggers deploy` yourself.
 

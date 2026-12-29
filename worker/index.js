@@ -149,30 +149,38 @@ function withSecurityHeaders(response) {
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const original = url.pathname;
-
-    if (original.startsWith(ARCHIVE_PREFIX)) return archive(request, env);
-
-    // Strip /app prefix for asset lookup. The exact `/app` and `/app/` cases
-    // become the app's index.html directly.
-    if (original === '/app' || original === '/app/') {
-      url.pathname = '/index.html';
-    } else if (original.startsWith('/app/')) {
-      url.pathname = original.slice(4); // remove '/app', keep trailing '/...'
-    }
-
-    const assetResponse = await env.ASSETS.fetch(new Request(url, request));
-
-    // SPA fallback: serve /index.html on 404 so Angular's client-side router
-    // can handle the route.
-    if (assetResponse.status === 404) {
-      const indexUrl = new URL(request.url);
-      indexUrl.pathname = '/index.html';
-      const fallback = await env.ASSETS.fetch(new Request(indexUrl, request));
-      return withSecurityHeaders(fallback);
-    }
-
-    return withSecurityHeaders(assetResponse);
+    const response = await answer(request, env);
+    // The deploy job checks which version answers.
+    if (env.VERSION?.id)
+      response.headers.set('X-Studio-Version', env.VERSION.id);
+    return response;
   },
 };
+
+async function answer(request, env) {
+  const url = new URL(request.url);
+  const original = url.pathname;
+
+  if (original.startsWith(ARCHIVE_PREFIX)) return archive(request, env);
+
+  // Strip /app prefix for asset lookup. The exact `/app` and `/app/` cases
+  // become the app's index.html directly.
+  if (original === '/app' || original === '/app/') {
+    url.pathname = '/index.html';
+  } else if (original.startsWith('/app/')) {
+    url.pathname = original.slice(4); // remove '/app', keep trailing '/...'
+  }
+
+  const assetResponse = await env.ASSETS.fetch(new Request(url, request));
+
+  // SPA fallback: serve /index.html on 404 so Angular's client-side router
+  // can handle the route.
+  if (assetResponse.status === 404) {
+    const indexUrl = new URL(request.url);
+    indexUrl.pathname = '/index.html';
+    const fallback = await env.ASSETS.fetch(new Request(indexUrl, request));
+    return withSecurityHeaders(fallback);
+  }
+
+  return withSecurityHeaders(assetResponse);
+}
