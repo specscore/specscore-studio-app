@@ -19,12 +19,14 @@ The "Required CI" ruleset requires the check named `Build & Test`. Keep that nam
 
 ### Deploy to Cloudflare
 
-Runs only on a push to `main`, after **Build & Test** has passed, in the `production` environment. One deploy runs at a time, and a running deploy is never cancelled.
+Runs only on a push to `main`, after **Build & Test** has passed and while its commit is still the newest, in the `production` environment. One deploy runs at a time, and a running deploy is never cancelled.
 
 1. Fails with one sentence if the `CLOUDFLARE_API_TOKEN` secret or the `CLOUDFLARE_ACCOUNT_ID` variable is missing.
 2. Downloads the bundle that **Build & Test** saved and checks that it is complete. It does not build again.
-3. Runs `wrangler deploy` with the version pinned in `package.json`. If `main` has moved on, it leaves a notice instead: the newer commit's own run deploys.
-4. Checks the live site: `/app/` names the deployed `main-*.js`, and the public archive route returns a real archive.
+3. Uploads it as a new Worker version, with the `wrangler` pinned in `package.json`. The live site has not changed yet.
+4. Makes that version live, unless `main` has moved on.
+5. Compares the live page and `main-*.js` with the bundle, and opens a real public archive.
+6. After a failed switch or check, names the live version, the version before it and the command to go back.
 
 See [Deploy](../../README.md#deploy) for the two values.
 

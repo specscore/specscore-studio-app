@@ -15,6 +15,8 @@ jobs:
     name: Build & Test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      current: ${{ steps.current.outputs.current }}
     steps:
       - uses: actions/checkout@v6
 
@@ -58,10 +60,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # An older run must not even wait for its turn: a waiting job replaces the
+      # one that waited before it, which could be the newest.
+      - name: Check that this is still the newest commit
+        id: current
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not deployed: main has moved on to ${head:-an unknown commit}."
+          fi
+
   deploy:
     name: Deploy to Cloudflare
     needs: build-and-test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build-and-test.outputs.current == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -118,54 +133,81 @@ jobs:
           fi
           echo "main=${main}" >> "$GITHUB_OUTPUT"
 
-      # A slow or re-run older run must not replace a newer version.
+      # Upload first, switch second: until the last command the live site is
+      # untouched. Routes are not changed, so the token needs no right to them.
+      # The JSON names the person who deployed, so only the version is printed.
       - name: Deploy
         id: deploy
+        shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
         run: |
-          head=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ -z "$head" ]; then
-            echo '::error::Not deployed: the current commit of main could not be read.'
+          previous=$(pnpm exec wrangler deployments status --json | jq -er '.versions[0].version_id') || {
+            echo '::error::Not deployed: the live version could not be read. Check the rights of CLOUDFLARE_API_TOKEN.'
             exit 1
-          fi
+          }
+          pnpm exec wrangler versions upload --tag "${GITHUB_SHA:0:12}" --message "main ${GITHUB_SHA}" || {
+            echo "::error::Not deployed: the upload failed. ${previous} is still live."
+            exit 1
+          }
+          version=$(jq -er 'select(.type == "version-upload").version_id' "$WRANGLER_OUTPUT_FILE_PATH")
+
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
           if [ "$head" != "$GITHUB_SHA" ]; then
-            echo "::notice::Not deployed: main has moved on to ${head}, and that commit's own run deploys it."
+            echo "::notice::Not deployed: main has moved on to ${head:-an unknown commit}. ${previous} is still live."
             exit 0
           fi
-          pnpm exec wrangler deploy --message "main ${GITHUB_SHA}"
-          echo 'deployed=true' >> "$GITHUB_OUTPUT"
+          echo "previous=${previous}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          pnpm exec wrangler versions deploy "${version}@100" --yes --message "main ${GITHUB_SHA}"
 
       # The Worker answers unknown paths with the app page and status 200, so a
-      # status alone proves nothing: check the bundle name and the content type.
+      # status alone proves nothing: compare the files and open the archive.
       - name: Smoke-test the live site
-        if: steps.deploy.outputs.deployed == 'true'
+        if: steps.deploy.outputs.version != ''
+        shell: bash
         env:
           main: ${{ steps.bundle.outputs.main }}
+          site: https://specscore.studio
         run: |
-          app=https://specscore.studio/app/
-          archive=https://specscore.studio/app/api/archive/sneat-games/hextlers-ext-farm
-
-          app_is_live() {
-            code=$(curl -sS --max-time 20 -o page.html -w '%{http_code}' "$app") || code="no answer"
-            echo "${app} -> ${code}, expecting ${main}"
-            [ "$code" = 200 ] && grep -qF "$main" page.html
+          get() { curl -sS --fail --compressed --max-time 30 "$@"; }
+          page_is_live() {
+            get -o page.html "${site}$1" && cmp page.html dist/apps/app/browser/index.html
+          }
+          script_is_live() {
+            get -o main.js "${site}/app/${main}" && cmp main.js "dist/apps/app/browser/${main}"
           }
           archive_is_live() {
-            result=$(curl -sS --max-time 30 -o archive.tar.gz -w '%{http_code} %{content_type}' \
-              -H 'sec-fetch-site: same-origin' "$archive") || result="no answer"
-            echo "${archive} -> ${result}"
-            [ "$result" = '200 application/octet-stream' ] && gzip -t archive.tar.gz
+            get -o archive.tar.gz -H 'sec-fetch-site: same-origin' \
+              "${site}/app/api/archive/sneat-games/hextlers-ext-farm" &&
+              tar -tzf archive.tar.gz | grep '/spec/features/farm/README.md$'
           }
           retry() {
             for attempt in {1..10}; do
-              "$1" && return 0
+              "$@" && return 0
               [ "$attempt" = 10 ] || sleep 6
             done
+            echo "::error::The live site failed this check: $*"
             return 1
           }
 
-          retry app_is_live || { echo "::error::${app} does not serve the deployed ${main}."; exit 1; }
-          retry archive_is_live || { echo "::error::${archive} does not return a public archive."; exit 1; }
+          retry page_is_live /app
+          retry page_is_live /app/
+          retry script_is_live
+          retry archive_is_live
+
+      - name: Say what is live after a failure
+        if: failure() && steps.deploy.outputs.version != ''
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          previous: ${{ steps.deploy.outputs.previous }}
+          version: ${{ steps.deploy.outputs.version }}
+        run: |
+          live=$(pnpm exec wrangler deployments status --json | jq -er '.versions[0].version_id') || live='unknown'
+          echo "::error::Live version: ${live}. This run uploaded ${version}. Before it, ${previous} was live. To go back: pnpm exec wrangler versions deploy ${previous}@100 --yes"

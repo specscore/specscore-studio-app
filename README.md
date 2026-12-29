@@ -51,14 +51,18 @@ Before sign-in works locally, fill in real Firebase credentials in `apps/app/src
 
 ## Deploy
 
-Every push to `main` deploys to production from GitHub Actions. In [`.github/workflows/ci.yml`](.github/workflows/ci.yml), the `Deploy to Cloudflare` job starts after `Build & Test` has passed, uploads the bundle that job built and tested to the `specscore-studio-app` Worker with `wrangler deploy`, and then checks the live site. Pull requests never deploy.
+The newest commit on `main` deploys to production from GitHub Actions once its `Build & Test` job has passed. In [`.github/workflows/ci.yml`](.github/workflows/ci.yml), the `Deploy to Cloudflare` job uploads the bundle that job built and tested as a new version of the `specscore-studio-app` Worker, makes it live, and then compares the live site with the bundle. A commit that is no longer the newest is skipped. Pull requests never deploy.
+
+The job does not change routes. After editing `routes` in `wrangler.jsonc`, run `pnpm exec wrangler triggers deploy` yourself.
+
+Cloudflare's own Workers Builds must stay disconnected from this repository. It would publish the same Worker a second time, without these tests.
 
 The job needs two values and fails with one sentence when either is missing:
 
-- `CLOUDFLARE_API_TOKEN`, a secret: a Cloudflare API token made from the "Edit Cloudflare Workers" template, limited to the account that owns the Worker and the `specscore.studio` zone.
+- `CLOUDFLARE_API_TOKEN`, a secret: a Cloudflare API token made from the "Edit Cloudflare Workers" template, limited to the account that owns the Worker. Everyone with write access to this repository can use it.
 - `CLOUDFLARE_ACCOUNT_ID`, a variable: the ID of that account. It is an identifier, not a secret.
 
-To go back to an earlier version, revert the change on `main`: the revert deploys like any other push.
+To go back to an earlier version, revert the change on `main`: the revert deploys like any other push. When a deploy fails after its switch, the job names the version that was live before and the command that restores it.
 
 The Worker (`worker/index.js`) is a thin path-prefix-stripper:
 
