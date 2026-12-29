@@ -9,6 +9,7 @@
     "html_handling": "none",
     "not_found_handling": "none"
   },
+  "version_metadata": { "binding": "VERSION" },
   "ratelimits": [
     { "name": "ARCHIVE_RATE", "namespace_id": "8791", "simple": { "limit": 60, "period": 60 } }
   ],

@@ -12,6 +12,7 @@ allowBuilds:
   nx: true
   protobufjs: true
   re2: true
+  workerd: true
 
 # Only the self-contained auth-ui/web-component/browser entry is used.
 # Skip the peers reserved for the native Angular, Ionic, and Firebase entries.
