@@ -9,7 +9,7 @@ const SHORT = 14;
   standalone: true,
   template: `
     <section class="min-w-0">
-      <h3 class="text-base font-semibold m-0">{{ label() }}</h3>
+      <h3 class="rule-label">{{ label() }}</h3>
       @if (note()) {
         <p class="text-sm text-muted-color mt-1 mb-0">{{ note() }}</p>
       }
@@ -23,20 +23,27 @@ const SHORT = 14;
               [href]="address(block)"
               >{{ block.path }}</a
             >
-            <span class="text-muted-color">
-              · {{ block.language }} · lines {{ block.from }}–{{
-                block.to
-              }}</span
-            >
+            @if (block.language !== label()) {
+              <span class="text-muted-color"> · {{ block.language }}</span>
+            }
           </figcaption>
-          <pre
-            class="rule-code"
-            tabindex="0"
-            role="region"
-            [attr.aria-label]="
-              label() + ' in ' + block.path + ', line ' + block.from
-            "
-          ><code>{{ shown(block) }}</code></pre>
+          @if (block.start > block.to) {
+            <p class="text-muted-color m-0">No lines follow this comment.</p>
+          } @else {
+            <div class="rule-pane">
+              <pre class="rule-lines" aria-hidden="true">{{
+                numbers(block)
+              }}</pre>
+              <pre
+                class="rule-code"
+                tabindex="0"
+                role="region"
+                [attr.aria-label]="
+                  label() + ' in ' + block.path + ', ' + range(block)
+                "
+              ><code>{{ shown(block) }}</code></pre>
+            </div>
+          }
           @if (length(block) > short) {
             <button
               type="button"
@@ -57,18 +64,32 @@ const SHORT = 14;
   `,
   styles: [
     `
-      .rule-code {
+      .rule-pane {
+        display: flex;
+        max-width: 100%;
+        background: var(--surface-ground);
+        border: 1px solid var(--surface-border);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .rule-pane pre {
         margin: 0;
         padding: 0.75rem;
-        overflow-x: auto;
-        max-width: 100%;
         font-size: 0.8125rem;
         line-height: 1.5;
         white-space: pre;
-        background: var(--surface-ground);
+      }
+      .rule-pane .rule-lines {
+        padding-right: 0;
+        text-align: right;
+        color: var(--text-color-secondary);
+        user-select: none;
+      }
+      .rule-pane .rule-code {
+        flex: 1;
+        min-width: 0;
+        overflow-x: auto;
         color: var(--text-color);
-        border: 1px solid var(--surface-border);
-        border-radius: 6px;
       }
     `,
   ],
@@ -99,6 +120,20 @@ export class SourceBlocksComponent {
     const next = new Set(this.open());
     if (!next.delete(block)) next.add(block);
     this.open.set(next);
+  }
+
+  /** Real line numbers of the lines on screen. */
+  numbers(block: SourceBlock): string {
+    const count = this.shown(block).split('\n').length;
+    return Array.from({ length: count }, (_, i) => block.start + i).join('\n');
+  }
+
+  /** The lines on screen in words, because their numbers are decoration. */
+  range(block: SourceBlock): string {
+    const last = block.start + this.shown(block).split('\n').length - 1;
+    return last > block.start
+      ? `lines ${block.start} to ${last}`
+      : `line ${block.start}`;
   }
 
   address(block: SourceBlock): string {
